@@ -10,6 +10,7 @@ const ghi = () => { try { localStorage.setItem(KHOA, JSON.stringify(window.flutt
 let S = { m: 'nha', pd: 0, b: 0, t: 30, chay: false, bo: [], h: -1, tim: '', kq: -1, het: false, sau: null, ds: [], dh: 'noitang', vg: -1, bp: '', ...(window.claude?.hot?.data || {}) };
 const embedded = window.flutterLibrary;
 if (embedded) {
+  if (embedded.section === 'nha') document.documentElement.classList.add('app-home');
   luu.benh = embedded.health;
   S.m = embedded.section;
   S.h = window.HUYET.find(([n]) => String(SO(n)) === embedded.code)?.[0] ?? -1;
@@ -18,9 +19,11 @@ if (embedded) {
     const button = event.target.closest('button');
     if (!button) return;
     const action = button.dataset.lam;
-    if (action === 'hoso' || (!luu.benh && ['batdau','baidau','xoamat','xoangan','xem'].includes(action))) {
+    if (['ketnoi', 'khoahoc', 'dungcu', 'gioithieu', 'hoso'].includes(action) || (!luu.benh && ['batdau','baidau','xoamat','xoangan','xem'].includes(action))) {
       event.stopImmediatePropagation();
-      bao('Chọn biểu tượng sức khỏe ở góc trên bên phải để cập nhật hồ sơ.');
+      const target = ['ketnoi', 'khoahoc', 'dungcu', 'gioithieu'].includes(action) ? action : 'hoso';
+      if (window.DienChanHost) window.DienChanHost.postMessage(target);
+      else window.frameElement?.dispatchEvent(new CustomEvent('dienchan-action', {detail: target}));
     }
   }, true);
 }
@@ -78,7 +81,7 @@ const MAN = {
     <div class="hang"><p class="muc" id="tdTim">${tdTim()}</p><button type="button" class="het" data-tab="dspd">Xem tất cả</button></div><div id="kqTim">${locPD()}</div>
     ${p0 ? `<button type="button" class="nb nhe" data-pd="${p0.id}"><span><b>Làm lại: ${esc(p0.ten)}</b>Lần trước ${esc(CAM[gan.kq]?.[0].toLowerCase() || '')}</span><i>›</i></button>` : ''}
     <button type="button" class="nb" data-lam="dsinh"><span><b>Dưỡng sinh hằng ngày</b>Xoa mặt, 6 vùng bạch huyết, 9 vùng sinh mệnh</span><i>›</i></button>
-    ${luu.benh ? '' : '<button type="button" class="dong" data-lam="hoso">Khai tình trạng sức khỏe để app nhắc huyệt cần tránh<i>›</i></button>'}<h2 class="muc">Học và kết nối</h2><div class="dvu">${DV.map(([k, t, p]) => `<button type="button" data-lam="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join('')}</div><p class="phu nho">Bản thử, nội dung đang chờ duyệt.</p>`; },
+    ${luu.benh ? '' : '<button type="button" class="dong" data-lam="hoso">Khai tình trạng sức khỏe để app nhắc huyệt cần tránh<i>›</i></button>'}<h2 class="muc">Học và kết nối</h2><div class="dvu">${DV.map(([k, t, p]) => `<button type="button" data-lam="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join('')}</div>${embedded ? '<button type="button" class="dong" data-tab="toi">Nhật ký và tùy chỉnh<i>›</i></button>' : '<p class="phu nho">Bản thử, nội dung đang chờ duyệt.</p>'}`; },
   dsinh: () => `${VE}<h1>Dưỡng sinh hằng ngày</h1><p>Mỗi ngày chọn một bài. Không cần có bệnh mới làm.</p>
     ${[['xoamat', 'Xoa mặt buổi sáng', 'Buổi sáng', '12 động tác bằng tay, khoảng 5 phút'], ['sauvung', BAI.sauvung.ten, BAI.sauvung.khi, BAI.sauvung.phut], ['chinvung', BAI.chinvung.ten, BAI.chinvung.khi, BAI.chinvung.phut], ['xoangan', 'Trước khi ngủ', 'Buổi tối', '2 động tác, khoảng 1 phút']].map(([k, t, g, p]) => `<button type="button" class="theDH theBai" data-lam="${k}">${BAI[k] ? anhDH(DOHINH.find(d => d.id === BAI[k].dh)) : `<i class="anh tr"><svg viewBox="0 0 24 24" aria-hidden="true">${k === 'xoamat' ? '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>' : '<path d="M19 14.500A8 8 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>'}</svg></i>`}<span>${t}<small>${g}. ${p}</small></span></button>`).join('')}
     <p class="phu">Đang đau, sốt hoặc khó chịu thì xem mục Phác đồ. Nặng thì đi khám.</p>`,
@@ -224,7 +227,7 @@ man.addEventListener('change', e => { if (S.m !== 'hoso') return; const k = e.ta
 man.addEventListener('input', e => { if (e.target.id === 'tim') { S.tim = e.target.value; $('#kqTim').innerHTML = locPD(); if ($('#tdTim')) $('#tdTim').textContent = tdTim(); } if (e.target.id === 'timBP') { S.bp = e.target.value; $('#kqBP').innerHTML = locBP(); } if (e.target.id === 'timH') { const v = e.target.value.trim(), n = /^22b$/i.test(v) ? 22.2 : /^63m$/i.test(v) ? 63.2 : /^\d+$/.test(v) ? +v : -1; S.chinh = false; C?.chinh(null); S.h = diem[n] ? n : -1; $('#ctH').innerHTML = v ? chiTiet(n < 0 ? v : n) : '<p>Chạm vào một chấm trên mặt, hoặc gõ số huyệt.</p>'; mat(); } });
 $('#bThang').onclick = () => C?.nhin('thang', S.m === 'tracuu' ? .86 : 1); $('#bNghieng').onclick = () => C?.nhin('nghieng');
 $('#bLuoi').onclick = e => { const b = e.currentTarget, x = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', x); C?.luoi(x); };
-if (!luu.benh && !luu.hoi && S.m === 'nha') S.m = 'hoso';
+if (!embedded && !luu.benh && !luu.hoi && S.m === 'nha') S.m = 'hoso';
 ve();
 if (embedded?.search && S.m === 'dspd') {
   $('#tim').focus();
