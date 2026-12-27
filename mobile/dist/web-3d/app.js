@@ -1,13 +1,29 @@
 import { taoCanh } from './mat3d.js';
-const $ = s => document.querySelector(s), man = $('#man'), KHOA = 'dienchan3d-v1';
+const $ = s => document.querySelector(s), man = $('#man'), KHOA = window.flutterLibrary ? 'dienchan-library-v1' : 'dienchan3d-v1';
 const { SO, CONGDUNG, LIENHE, DOHINH, NHOMPD, PHACDO, VITRI, TINHTRANG, CANHBAO, NHACNHE, BAI } = window;
 const boDau = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // ---- dữ liệu người dùng, chỉ nằm trên máy này ----
 let luu = { benh: null, nk: [], co: 1, sua: {}, da: {} };
 try { luu = { ...luu, ...JSON.parse(localStorage.getItem(KHOA) || '{}') }; } catch {}
-const ghi = () => { try { localStorage.setItem(KHOA, JSON.stringify(luu)); } catch {} };
+const ghi = () => { try { localStorage.setItem(KHOA, JSON.stringify(window.flutterLibrary ? {...luu, benh: null} : luu)); } catch {} };
 let S = { m: 'nha', pd: 0, b: 0, t: 30, chay: false, bo: [], h: -1, tim: '', kq: -1, het: false, sau: null, ds: [], dh: 'noitang', vg: -1, bp: '', ...(window.claude?.hot?.data || {}) };
+const embedded = window.flutterLibrary;
+if (embedded) {
+  luu.benh = embedded.health;
+  S.m = embedded.section;
+  S.h = window.HUYET.find(([n]) => String(SO(n)) === embedded.code)?.[0] ?? -1;
+  // Keep the host profile authoritative. The web library only stores its own journal.
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const action = button.dataset.lam;
+    if (action === 'hoso' || (!luu.benh && ['batdau','baidau','xoamat','xoangan','xem'].includes(action))) {
+      event.stopImmediatePropagation();
+      bao('Chọn biểu tượng sức khỏe ở góc trên bên phải để cập nhật hồ sơ.');
+    }
+  }, true);
+}
 S.chay = false;
 window.claude?.hot?.snapshot?.(() => S);
 
@@ -174,7 +190,7 @@ function chonH(n) { S.h = n; S.chinh = false; C?.chinh(null); if (S.m === 'lam')
 
 const doiDH = k => di('dohinh', { dh: DOHINH[Math.max(0, Math.min(DOHINH.length - 1, DOHINH.findIndex(d => d.id === S.dh) + k))].id, vg: -1, bp: '' });
 function chonV(i) { S.vg = i === S.vg ? -1 : i; ve(); const e = $('#ctV'); man.scrollTop = e ? e.offsetTop - man.offsetTop - 12 : 0; }
-async function moPD(k) { const p = PHACDO.find(x => x.id === k), b = p.ky?.find(x => luu.benh?.includes(x)); if (b) { await hoi(`<h1>Không dùng bài này</h1><div class="hop do">${b === 'thai' ? 'Bài này không dùng khi đang mang thai.' : 'Bài này không dùng cho người bị động kinh.'}</div><p>Bạn chọn bài khác, hoặc hỏi bác sĩ.</p>`, [['Đóng', '']]); return; } if (p.cap || !luu.da?.[k]) return di(p.cap ? 'cap' : 'kham', { pd: k, h: -1 }); S.pd = k; S.bt = 0; LAM.xem(); }
+async function moPD(k) { const p = PHACDO.find(x => x.id === k), b = p.ky?.find(x => luu.benh?.includes(x)); if (b) { await hoi(`<h1>Không dùng bài này</h1><div class="hop do">${b === 'thai' ? 'Bài này không dùng khi đang mang thai.' : 'Bài này không dùng cho người bị động kinh.'}</div><p>Bạn chọn bài khác, hoặc hỏi bác sĩ.</p>`, [['Đóng', '']]); return; } if (embedded || p.cap || !luu.da?.[k]) return di(p.cap ? 'cap' : 'kham', { pd: k, h: -1 }); S.pd = k; S.bt = 0; LAM.xem(); }
 const vaoBai = k => { const b = BAI[k], y = b.ky.find(x => luu.benh?.includes(x)); if (y) return hoi(`<h1>Không tự làm bài này</h1><div class="hop do">Bài này không dùng khi đang mang thai, trừ khi bác sĩ và người hướng dẫn đồng ý.</div>`, [['Đóng', '']]); di('bai0', { bai: k, b: 0 }); };
 // ---- khung chữ trên điện thoại: vuốt lên để đọc, kéo xuống hoặc chạm vào mặt để thu lại ----
 const KEO = new Set(['pd', 'dohinh', 'bai', 'bai0', 'xoa', 'tracuu', 'kham', 'cap', 'dspd', 'toi']), HEP = matchMedia('(max-width:899px)'), bang = $('#bang');
@@ -199,7 +215,7 @@ const LAM = {
   chinh() { S.chinh = !S.chinh; if (S.chinh) C.chinh((p, v) => { p = p.map(x => +x.toFixed(3)); v = v.map(x => +x.toFixed(2)); C.dat(S.h, p, v); luu.sua[S.h] = [...p, ...v]; ghi(); $('#ctH').innerHTML = chiTiet(S.h); }); else { C.chinh(null); bao('Đã giữ vị trí mới trên máy này'); } $('#ctH').innerHTML = chiTiet(S.h); },
   trave() { delete luu.sua[S.h]; ghi(); C.traLai(S.h); $('#ctH').innerHTML = chiTiet(S.h); },
   async chep() { const t = 'Huyệt đã chỉnh (x, y, z, pháp tuyến):\n' + Object.entries(luu.sua).map(([n, v]) => `${n}: ${v.join(', ')}`).join('\n'); try { await navigator.clipboard.writeText(t); bao('Đã chép'); } catch { hoi(`<h1>Danh sách huyệt</h1><textarea rows="8" readonly style="width:100%;font-size:16px">${esc(t)}</textarea>`, [['Đóng', '']]); } },
-  async xoa() { if (await hoi('<h1>Xóa toàn bộ dữ liệu?</h1><p>Nhật ký, tình trạng sức khỏe và các huyệt đã chỉnh sẽ mất, không lấy lại được.</p>', [['Giữ lại', ''], ['Xóa', 'v']]) !== 1) return; Object.keys(luu.sua).forEach(n => C?.traLai(+n)); luu = { benh: null, nk: [], co: 1, sua: {} }; ghi(); di('nha'); }
+  async xoa() { if (await hoi(embedded ? '<h1>Xóa dữ liệu 3D?</h1><p>Nhật ký và tùy chỉnh 3D sẽ mất, không lấy lại được.</p>' : '<h1>Xóa toàn bộ dữ liệu?</h1><p>Nhật ký, tình trạng sức khỏe và các huyệt đã chỉnh sẽ mất, không lấy lại được.</p>', [['Giữ lại', ''], ['Xóa', 'v']]) !== 1) return; Object.keys(luu.sua).forEach(n => C?.traLai(+n)); luu = { benh: embedded?.health ?? null, nk: [], co: 1, sua: {} }; ghi(); di('nha'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset;
   if (d.tra) return di('tracuu', { h: +d.tra, chinh: false }); if (d.dh) { di('dohinh', { dh: d.dh, vg: -1, bp: '' }); if (d.toi !== undefined) chonV(+d.toi); return; } if (d.vg !== undefined) return chonV(+d.vg); if (d.dcl !== undefined) { S.dcl = +d.dcl; ve(); return; } if (d.bo !== undefined) { S.bt = +d.bo; S.h = -1; ve(); return; } if (d.nhom !== undefined) { S.nhom = +d.nhom; const x = $('.nhomC').scrollLeft; ve(); man.scrollTop = 0; $('.nhomC').scrollLeft = x; return; }
