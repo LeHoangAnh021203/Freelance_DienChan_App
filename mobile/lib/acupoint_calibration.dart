@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'bqc_digitized.dart';
 import 'bqc_grid_reference.dart';
 import 'dien_chan_safety.dart';
+import 'web_acupoints.dart';
 
 const bqcLandmarkSource =
     'https://dienchan.com/cap-nhat-bo-huyet-moc-bqc-va-do-hinh-bo-huyet-bqc-dien-chan-dieu-khien-lieu-phap';
@@ -48,6 +48,8 @@ const _colRank = <String, int>{
 
 /// Short Vietnamese landmark so nearby codes are easier to tell apart.
 String acupointLocationLabel(String code) {
+  final current = webLocations[code];
+  if (current != null) return current;
   final named = acupointCalibrations[code]?.location;
   if (named != null && named.isNotEmpty) return named;
 

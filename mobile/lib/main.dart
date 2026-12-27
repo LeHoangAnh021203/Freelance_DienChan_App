@@ -17,6 +17,7 @@ import 'app_locale.dart';
 import 'face_alignment_result.dart';
 import 'face_3d_view.dart';
 import 'acupoint_calibration.dart';
+import 'web_acupoints.dart';
 import 'bqc_grid_reference.dart';
 import 'bqc_digitized.dart';
 import 'dien_chan_safety.dart';
@@ -4128,6 +4129,10 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
 
   void _selectCode(String? code, {bool showAll = false}) {
     setState(() {
+      if (code != null && webLocations.containsKey(code) &&
+          bqcFrontPositions(code).isEmpty && bqcSidePositions(code).isEmpty) {
+        _show3D = true;
+      }
       _selectedCode = code;
       _query = code ?? '';
       _showPoints = true;
@@ -4266,7 +4271,7 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
                               '7',
                               '8',
                               '9',
-                              ',',
+                              if (buffer == '22') 'B' else if (buffer == '63') 'M' else ',',
                               '0',
                               '⌫',
                             ])
@@ -4815,13 +4820,17 @@ class _Acupoint {
 
 /// Danh mục huyệt dùng chung cho Tra Huyệt + chi tiết bệnh.
 final _dienChanAcupointCatalog = () {
-  final entries = bqcGridReferences.entries.toList()
-    ..sort((a, b) => int.parse(a.key).compareTo(int.parse(b.key)));
+  int number(String code) => int.parse(code.replaceAll(RegExp('[^0-9]'), ''));
+  final entries = {...webLocations.keys, ...bqcGridReferences.keys}.toList()
+    ..sort((a, b) {
+      final order = number(a).compareTo(number(b));
+      return order == 0 ? a.compareTo(b) : order;
+    });
   return [
     for (var i = 0; i < entries.length; i++)
       _Acupoint(
-        entries[i].key,
-        bqcFrontPositions(entries[i].key).firstOrNull ?? const Offset(0.5, 0.5),
+        entries[i],
+        bqcFrontPositions(entries[i]).firstOrNull ?? const Offset(0.5, 0.5),
         i.isEven ? _PointTone.red : _PointTone.blue,
       ),
   ];
@@ -4882,7 +4891,9 @@ List<FacePoint> _faceMarkersFor(Iterable<_Acupoint> points) {
                 ? const Color(0xFFE53935)
                 : const Color(0xFF5DA9C4),
             projection: projection,
-          ),
+          )
+      else if (webLocations.containsKey(p.code))
+        FacePoint(p.code, Offset.zero, Colors.red),
   ];
 }
 

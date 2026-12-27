@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+import 'package:web/web.dart' as web;
+
+const lookupAvailable = true;
+Widget lookupViewer(String data) => _Viewer(data);
+
+class _Viewer extends StatefulWidget {
+  const _Viewer(this.data);
+  final String data;
+  @override
+  State<_Viewer> createState() => _ViewerState();
+}
+
+class _ViewerState extends State<_Viewer> {
+  web.HTMLIFrameElement? frame;
+  String get url =>
+      'assets/assets/models/lookup.html#${Uri.encodeComponent(widget.data)}';
+  @override
+  void didUpdateWidget(_Viewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) frame?.src = url;
+  }
+
+  @override
+  Widget build(BuildContext context) => HtmlElementView.fromTagName(
+    tagName: 'iframe',
+    onElementCreated: (element) {
+      frame = element as web.HTMLIFrameElement;
+      frame!
+        ..title = 'Diện Chẩn 3D'
+        ..style.border = '0'
+        ..src = url;
+    },
+  );
+}

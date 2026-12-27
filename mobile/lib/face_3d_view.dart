@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'dart:convert';
+import 'lookup_native.dart' if (dart.library.js_interop) 'lookup_web.dart';
+import 'web_acupoints.dart';
 import 'app_locale.dart';
 
 /// A bundled 3D surface, independent of camera permissions or network access.
@@ -72,6 +75,13 @@ class _Face3DPageState extends State<Face3DPage>
   @override
   void didUpdateWidget(covariant Face3DPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_usesWebModel) return;
+    if (oldWidget.embedded &&
+        lookupAvailable &&
+        (oldWidget.highlightCode == null ||
+            webLocations.containsKey(oldWidget.highlightCode))) {
+      _load();
+    }
     if (oldWidget.highlightCode != widget.highlightCode) {
       setState(_focusSelection);
     }
@@ -149,11 +159,18 @@ class _Face3DPageState extends State<Face3DPage>
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     );
-    _syncPulse();
+    if (!_usesWebModel) _syncPulse();
     _load();
   }
 
+  bool get _usesWebModel =>
+      widget.embedded &&
+      (widget.highlightCode == null ||
+          webLocations.containsKey(widget.highlightCode)) &&
+      lookupAvailable;
+
   void _load() {
+    if (_usesWebModel) return;
     final generation = ++_loadGeneration;
     _mesh = () async {
       final mesh = FaceMesh.parse(
@@ -213,85 +230,104 @@ class _Face3DPageState extends State<Face3DPage>
           child: Column(
             children: [
               Expanded(
-                child: FutureBuilder<FaceMesh>(
-                  future: _mesh,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              tr(
-                                'Không tải được mô hình 3D.',
-                                'Could not load the 3D model.',
+                child: _usesWebModel
+                    ? lookupViewer(
+                        jsonEncode({
+                          'codes': widget.markers
+                              .map((m) => m.code)
+                              .toSet()
+                              .toList(),
+                          'focus': widget.highlightCode,
+                          'grid': widget.showGrid,
+                          'numbers': widget.showLabels,
+                        }),
+                      )
+                    : FutureBuilder<FaceMesh>(
+                        future: _mesh,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    tr(
+                                      'Không tải được mô hình 3D.',
+                                      'Could not load the 3D model.',
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => setState(_load),
+                                    child: Text(tr('Thử lại', 'Retry')),
+                                  ),
+                                  TextButton(
+                                    onPressed:
+                                        widget.onShow2D ??
+                                        () => Navigator.pop(context),
+                                    child: Text(
+                                      tr('Về đồ hình 2D', 'Back to 2D'),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            TextButton(
-                              onPressed: () => setState(_load),
-                              child: Text(tr('Thử lại', 'Retry')),
-                            ),
-                            TextButton(
-                              onPressed: widget.onShow2D ??
-                                  () => Navigator.pop(context),
-                              child: Text(tr('Về đồ hình 2D', 'Back to 2D')),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-                    if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    return Column(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            label: tr(
-                              'Mô hình khuôn mặt 3D. Kéo để xoay, chụm hai ngón để phóng to.',
-                              '3D face model. Drag to rotate, pinch to zoom.',
-                            ),
-                            child: GestureDetector(
-                              key: const ValueKey('face-3d-gesture'),
-                              behavior: HitTestBehavior.opaque,
-                              onDoubleTap: _reset,
-                              onScaleStart: (_) => _startZoom = _zoom,
-                              onScaleUpdate: (details) => setState(() {
-                                _yaw =
-                                    (_yaw + details.focalPointDelta.dx * 0.01)
-                                        .clamp(-1.48, 1.48);
-                                _pitch =
-                                    (_pitch + details.focalPointDelta.dy * 0.01)
-                                        .clamp(-0.85, 0.85);
-                                _zoom = (_startZoom * details.scale).clamp(
-                                  0.65,
-                                  2.5,
-                                );
-                              }),
-                              child: CustomPaint(
-                                painter: _FaceMeshPainter(
-                                  snapshot.data!,
-                                  _yaw,
-                                  _pitch,
-                                  _zoom,
-                                  _wire,
-                                  _drawing,
-                                  widget.markers,
-                                  widget.highlightCode,
-                                  widget.showLabels,
-                                  widget.showGrid,
-                                  _focus,
-                                  _pulse,
+                            );
+                          }
+                          if (!snapshot.hasData) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          return Column(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  label: tr(
+                                    'Mô hình khuôn mặt 3D. Kéo để xoay, chụm hai ngón để phóng to.',
+                                    '3D face model. Drag to rotate, pinch to zoom.',
+                                  ),
+                                  child: GestureDetector(
+                                    key: const ValueKey('face-3d-gesture'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onDoubleTap: _reset,
+                                    onScaleStart: (_) => _startZoom = _zoom,
+                                    onScaleUpdate: (details) => setState(() {
+                                      _yaw =
+                                          (_yaw +
+                                                  details.focalPointDelta.dx *
+                                                      0.01)
+                                              .clamp(-1.48, 1.48);
+                                      _pitch =
+                                          (_pitch +
+                                                  details.focalPointDelta.dy *
+                                                      0.01)
+                                              .clamp(-0.85, 0.85);
+                                      _zoom = (_startZoom * details.scale)
+                                          .clamp(0.65, 2.5);
+                                    }),
+                                    child: CustomPaint(
+                                      painter: _FaceMeshPainter(
+                                        snapshot.data!,
+                                        _yaw,
+                                        _pitch,
+                                        _zoom,
+                                        _wire,
+                                        _drawing,
+                                        widget.markers,
+                                        widget.highlightCode,
+                                        widget.showLabels,
+                                        widget.showGrid,
+                                        _focus,
+                                        _pulse,
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
                                 ),
-                                child: const SizedBox.expand(),
                               ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                            ],
+                          );
+                        },
+                      ),
               ),
               Text(
                 tr(
@@ -391,7 +427,8 @@ class _FaceMeshPainter extends CustomPainter {
 
     final anchors = anchorFacePoints(mesh, markers);
     final occupiedLabels = <Rect>[];
-    final pendingLabels = <({Offset spot, double depth, String code, bool active})>[];
+    final pendingLabels =
+        <({Offset spot, double depth, String code, bool active})>[];
     final codes = markers.map((p) => p.code).toSet().toList()
       ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
     final colors = {
@@ -531,16 +568,27 @@ class _FaceMeshPainter extends CustomPainter {
           text: item.active ? 'Huyệt ${item.code}' : item.code,
           style: TextStyle(
             fontSize: item.active ? 13 : 8.5,
-            color: item.active ? const Color(0xFF7A1D1D) : const Color(0xFF1A2A32),
+            color: item.active
+                ? const Color(0xFF7A1D1D)
+                : const Color(0xFF1A2A32),
             fontWeight: FontWeight.bold,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       final offsets = <Offset>[
-        Offset(item.spot.dx + (item.active ? 16 : 5), item.spot.dy - label.height / 2),
-        Offset(item.spot.dx - label.width - (item.active ? 16 : 5), item.spot.dy - label.height / 2),
-        Offset(item.spot.dx - label.width / 2, item.spot.dy - label.height - 10),
+        Offset(
+          item.spot.dx + (item.active ? 16 : 5),
+          item.spot.dy - label.height / 2,
+        ),
+        Offset(
+          item.spot.dx - label.width - (item.active ? 16 : 5),
+          item.spot.dy - label.height / 2,
+        ),
+        Offset(
+          item.spot.dx - label.width / 2,
+          item.spot.dy - label.height - 10,
+        ),
         Offset(item.spot.dx - label.width / 2, item.spot.dy + 8),
       ];
       Offset? chosenOrigin;
