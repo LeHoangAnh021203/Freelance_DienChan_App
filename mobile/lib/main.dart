@@ -3870,23 +3870,6 @@ const dienChanModules = [
 class _LegacyEntryPanel extends StatelessWidget {
   const _LegacyEntryPanel();
 
-  void _openLookup(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFFFFF5EB),
-          body: SafeArea(
-            child: LookupTab(
-              preset: finflowPreset,
-              onBackHome: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -3917,7 +3900,7 @@ class _LegacyEntryPanel extends StatelessWidget {
                 ),
                 icon: Icons.manage_search_rounded,
                 colors: const [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
-                onTap: () => _openLookup(context),
+                onTap: () => _openFeature(context, 'dspd', search: true),
               ),
               const SizedBox(height: 8),
               _LegacyModuleTile(module: dienChanModules[0]),
@@ -3926,7 +3909,13 @@ class _LegacyEntryPanel extends StatelessWidget {
               const SizedBox(height: 8),
               _LegacyModuleTile(module: dienChanModules[1]),
               const SizedBox(height: 8),
-              _libraryTile(context, 'dsinh'),
+              _LegacyActionTile(
+                title: tr('Dưỡng sinh', 'Daily exercises'),
+                subtitle: tr('Xoa mặt và bài tập theo vùng', 'Face massage and guided exercises'),
+                icon: Icons.self_improvement_rounded,
+                colors: const [Color(0xFF075951), Color(0xFF098779)],
+                onTap: () => _openFeature(context, 'dsinh'),
+              ),
             ],
           );
         },
@@ -4032,17 +4021,18 @@ class _LegacyModulePage extends StatelessWidget {
     Widget body;
     switch (module.titleVi) {
       case 'Huyệt':
+        if (!startWithAllPoints || userFacePhotoBytes.value == null) {
+          return _FeaturePage('tracuu', code: initialCode);
+        }
         body = _AcupointLookupPageBody(
           startWithAllPoints: startWithAllPoints,
           initialCode: initialCode,
         );
         break;
       case 'Phác Đồ':
-        body = const _ProtocolListPageBody();
-        break;
+        return const _FeaturePage('dspd');
       case 'Đồ Hình':
-        body = const _ReflexMapListPageBody();
-        break;
+        return const _FeaturePage('dsdh');
       case 'Dụng Cụ':
         body = const _ToolCatalogPageBody();
         break;
@@ -4125,6 +4115,7 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
       _showPoints = true;
       _highlightPulse.repeat();
     } else if (widget.startWithAllPoints || userFacePhotoBytes.value != null) {
+      if (userFacePhotoBytes.value != null) _show3D = false;
       _showPoints = true;
       _showAllLabeled = true;
       _showLabels = false;
@@ -4964,9 +4955,9 @@ class _AcupointFocusBanner extends StatelessWidget {
                 ],
               ),
             ),
-            if (webLocations.containsKey(point.code))
+            if (lookupAvailable && webLocations.containsKey(point.code))
               TextButton(
-                onPressed: () => _openLibrary(context, 'tracuu', code: point.code),
+                onPressed: () => _openFeature(context, 'tracuu', code: point.code),
                 child: Text(tr('Công dụng', 'Details')),
               ),
           ],
@@ -5407,8 +5398,6 @@ class _ProtocolListPageBodyState extends State<_ProtocolListPageBody> {
             const SizedBox(height: 10),
             const _EmergencyCard(),
             const SizedBox(height: 10),
-            _libraryTile(context, 'dspd'),
-            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               children: [
@@ -5596,8 +5585,6 @@ class _ReflexMapListPageBody extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [
-            _libraryTile(context, 'dsdh'),
-            const SizedBox(height: 12),
             ..._maps.map(
                 (map) => GestureDetector(
                   onTap: () => Navigator.push(

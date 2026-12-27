@@ -431,24 +431,30 @@ void main() {
   });
 
   for (final entry in [
-    ('Phác đồ điều trị bệnh', 'Phác đồ 3D'),
-    ('Tra cứu đồ hình', 'Đồ hình 3D'),
-    ('', 'Dưỡng sinh'),
+    ('Phác đồ điều trị bệnh', 'Phác Đồ'),
+    ('Tra cứu đồ hình', 'Đồ Hình'),
+    ('Dưỡng sinh', 'Dưỡng sinh'),
+    ('Tra cứu huyệt', 'Tra Huyệt'),
+    ('Triệu chứng, bệnh và phác đồ', 'Tra cứu'),
   ]) {
-    testWidgets('Mở thư viện từ ${entry.$2} và cập nhật hồ sơ', (tester) async {
+    testWidgets('Mở thẳng ${entry.$2} và cập nhật hồ sơ', (tester) async {
       await tester.pumpWidget(const MultiDemoApp());
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).first, const Offset(0, -500));
       await tester.pumpAndSettle();
-      for (final title in [entry.$1, entry.$2].where((s) => s.isNotEmpty)) {
-        await tester.ensureVisible(find.text(title));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(title));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Thư viện 3D'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.monitor_heart_outlined));
+      await tester.ensureVisible(find.text(entry.$1));
       await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.$1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text(entry.$2)),
+        findsOneWidget,
+      );
+      expect(find.text('Thư viện 3D'), findsNothing);
+      await tester.tap(find.byIcon(Icons.monitor_heart_outlined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Động kinh'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
