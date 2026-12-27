@@ -226,5 +226,9 @@ $('#bThang').onclick = () => C?.nhin('thang', S.m === 'tracuu' ? .86 : 1); $('#b
 $('#bLuoi').onclick = e => { const b = e.currentTarget, x = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', x); C?.luoi(x); };
 if (!luu.benh && !luu.hoi && S.m === 'nha') S.m = 'hoso';
 ve();
+if (embedded?.search && S.m === 'dspd') {
+  $('#tim').focus();
+  $('#tim').scrollIntoView({block:'nearest'});
+}
 try { C = await taoCanh($('#san'), $('#nhan')); $('#tai').hidden = true; for (const [n, v] of Object.entries(luu.sua)) if (C.H.has(+n)) C.dat(+n, v.slice(0, 3), v.slice(3)); C.khiCham(n => { if (S.m === 'nha' || S.m === 'dspd' || S.m === 'dsdh' || S.m === 'dohinh') di('tracuu', { h: n, tim: '', chinh: false, sau: null }); else if (S.m === 'pd' || S.m === 'tracuu' || S.m === 'lam') chonH(n); }); C.khiVung(i => { if (S.m === 'dohinh') i < 0 ? S.vg >= 0 && chonV(S.vg) : i !== S.vg && chonV(i); }); window.__canh = C; mat(); }
 catch (e) { console.error(e); $('#tai').textContent = 'Máy này không hiện được gương mặt 3D. Các mục khác vẫn dùng được.'; }
