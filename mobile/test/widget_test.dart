@@ -181,7 +181,10 @@ late MemoryTokenStore tokens;
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({'medical_disclaimer_v1': true});
+    SharedPreferences.setMockInitialValues({
+      'health_prompt_seen_v1': true,
+      'medical_disclaimer_v1': true,
+    });
     backend = FakeBackend();
     tokens = MemoryTokenStore();
     configureBackendForTesting(
@@ -199,6 +202,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'auth_cached_user': 123,
       'settings_last_reminder': 5,
+      'health_prompt_seen_v1': true,
       'medical_disclaimer_v1': true,
     });
     tokens.token = 'expired-token';
@@ -304,6 +308,7 @@ void main() {
 
   testWidgets('Hồ sơ đã lưu không bị hỏi lại khi đăng ký', (tester) async {
     SharedPreferences.setMockInitialValues({
+      'health_prompt_seen_v1': true,
       'medical_disclaimer_v1': true,
       'health_conditions_v1': <String>['lowBp'],
     });
@@ -576,6 +581,7 @@ void main() {
     healthProfile.value = {};
     addTearDown(() => healthProfile.value = null);
     SharedPreferences.setMockInitialValues({
+      'health_prompt_seen_v1': true,
       'medical_disclaimer_v1': true,
       'health_conditions_v1': <String>[],
     });
@@ -593,6 +599,7 @@ void main() {
   ) async {
     addTearDown(() => healthProfile.value = null);
     SharedPreferences.setMockInitialValues({
+      'health_prompt_seen_v1': true,
       'medical_disclaimer_v1': true,
       'health_conditions_v1': <String>['bpMedication'],
     });
@@ -645,6 +652,7 @@ void main() {
   testWidgets('Chat cộng đồng tải tin thật và gửi tin mới', (tester) async {
     SharedPreferences.setMockInitialValues({
       'community_rules_accepted_v1': true,
+      'health_prompt_seen_v1': true,
       'medical_disclaimer_v1': true,
     });
     final other = backend.addUser(fullName: 'Kenji Sato', email: 'k@x.com');
@@ -676,6 +684,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Tự mở hồ sơ một lần sau khi đã đọc lưu ý', (tester) async {
+    SharedPreferences.setMockInitialValues({'medical_disclaimer_v1': true});
+    await tester.pumpWidget(const MultiDemoApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsNothing);
+    expect(healthProfile.value, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Lần mở đầu tiên hiện lưu ý sức khỏe một lần', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MultiDemoApp());
@@ -683,6 +703,17 @@ void main() {
     expect(find.text('Lưu ý sức khỏe'), findsOneWidget);
     await tester.tap(find.text('Tôi đã hiểu'));
     await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsNothing);
+    expect(healthProfile.value, isNull);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        'health_conditions_v1',
+      ),
+      isFalse,
+    );
     expect(find.text('Lưu ý sức khỏe'), findsNothing);
     expect(
       (await SharedPreferences.getInstance()).getBool('medical_disclaimer_v1'),
@@ -692,6 +723,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(const MultiDemoApp());
     await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsNothing);
     expect(find.text('Lưu ý sức khỏe'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });

@@ -37,27 +37,66 @@ class _ViewerState extends State<_Viewer> {
 }
 
 Widget libraryViewer(String config, ValueChanged<String> onAction) =>
-    HtmlElementView.fromTagName(
-      tagName: 'iframe',
-      onElementCreated: (element) {
-        final frame = element as web.HTMLIFrameElement;
-        frame.title = 'Diện Chẩn';
-        frame.addEventListener(
-          'dienchan-action',
-          ((web.Event event) {
-            final action = (event as web.CustomEvent).detail;
-            if (action != null && action.isA<JSString>()) {
-              onAction((action as JSString).toDart);
+    _LibraryFrame(config, onAction);
+
+class _LibraryFrame extends StatefulWidget {
+  const _LibraryFrame(this.config, this.onAction);
+  final String config;
+  final ValueChanged<String> onAction;
+  @override
+  State<_LibraryFrame> createState() => _LibraryFrameState();
+}
+
+class _LibraryFrameState extends State<_LibraryFrame> {
+  web.HTMLIFrameElement? _frame;
+
+  // An iframe can receive touches through Flutter's modal barrier on web.
+  bool _active = true;
+  void _syncInput() {
+    final frame = _frame;
+    if (frame == null || !mounted) return;
+    final active = _active;
+    frame.style.pointerEvents = active ? 'auto' : 'none';
+    frame.inert = !active;
+    if (!active) frame.blur();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _active = ModalRoute.isCurrentOf(context) == true;
+    _syncInput();
+  }
+
+  @override
+  Widget build(BuildContext context) => HtmlElementView.fromTagName(
+    tagName: 'iframe',
+    onElementCreated: (element) {
+      if (!mounted) return;
+      final frame = element as web.HTMLIFrameElement;
+      _frame = frame;
+      _syncInput();
+      frame.title = 'Diện Chẩn';
+      frame.addEventListener(
+        'dienchan-action',
+        ((web.Event event) {
+          final action = (event as web.CustomEvent).detail;
+          if (action != null && action.isA<JSString>()) {
+            if (mounted && !frame.inert) {
+              widget.onAction((action as JSString).toDart);
             }
-          }).toJS,
+          }
+        }).toJS,
+      );
+      frame.style.border = '0';
+      frame.onLoad.listen((_) {
+        if (!mounted) return;
+        frame.contentWindow?.postMessage(
+          {'type': 'startLibrary', 'config': jsonDecode(widget.config)}.jsify(),
+          web.window.location.origin.toJS,
         );
-        frame.style.border = '0';
-        frame.onLoad.listen((_) {
-          frame.contentWindow?.postMessage(
-            {'type': 'startLibrary', 'config': jsonDecode(config)}.jsify(),
-            web.window.location.origin.toJS,
-          );
-        });
-        frame.src = 'assets/assets/models/library.html';
-      },
-    );
+      });
+      frame.src = 'assets/assets/models/library.html';
+    },
+  );
+}

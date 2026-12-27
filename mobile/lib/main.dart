@@ -116,10 +116,27 @@ class _AuthGateState extends State<_AuthGate> {
       if (mounted) {
         setState(() => _loading = false);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) unawaited(_showMedicalDisclaimerIfNeeded(context));
+          if (mounted) unawaited(_showFirstLaunchPrompts());
         });
       }
     }
+  }
+
+  Future<void> _showFirstLaunchPrompts() async {
+    await _showMedicalDisclaimerIfNeeded(context);
+    if (!mounted) return;
+    final preferences = await SharedPreferences.getInstance();
+    const key = 'health_prompt_seen_v1';
+    if (!mounted ||
+        preferences.get(key) == true ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (healthProfile.value == null) {
+      await _promptHealthProfile(context);
+    }
+    // Closing the prompt is not a declaration of good health.
+    await preferences.setBool(key, true);
   }
 
   @override
