@@ -36,18 +36,28 @@ class _ViewerState extends State<_Viewer> {
   );
 }
 
-Widget libraryViewer(String config) => HtmlElementView.fromTagName(
-  tagName: 'iframe',
-  onElementCreated: (element) {
-    final frame = element as web.HTMLIFrameElement;
-    frame.title = 'Thư viện Diện Chẩn 3D';
-    frame.style.border = '0';
-    frame.onLoad.listen((_) {
-      frame.contentWindow?.postMessage(
-        {'type': 'startLibrary', 'config': jsonDecode(config)}.jsify(),
-        web.window.location.origin.toJS,
-      );
-    });
-    frame.src = 'assets/assets/models/library.html';
-  },
-);
+Widget libraryViewer(String config, ValueChanged<String> onAction) =>
+    HtmlElementView.fromTagName(
+      tagName: 'iframe',
+      onElementCreated: (element) {
+        final frame = element as web.HTMLIFrameElement;
+        frame.title = 'Diện Chẩn';
+        frame.addEventListener(
+          'dienchan-action',
+          ((web.Event event) {
+            final action = (event as web.CustomEvent).detail;
+            if (action != null && action.isA<JSString>()) {
+              onAction((action as JSString).toDart);
+            }
+          }).toJS,
+        );
+        frame.style.border = '0';
+        frame.onLoad.listen((_) {
+          frame.contentWindow?.postMessage(
+            {'type': 'startLibrary', 'config': jsonDecode(config)}.jsify(),
+            web.window.location.origin.toJS,
+          );
+        });
+        frame.src = 'assets/assets/models/library.html';
+      },
+    );

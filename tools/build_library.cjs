@@ -25,7 +25,7 @@ let html=read('index.html')
  .replace(/<script type="importmap">.*?<\/script>/,'')
  .replace(/<script src="([\w-]+\.js)"><\/script>/g,(_,name)=>'<script>'+read(name)+'</script>')
  .replace('<script type="module" src="app.js"></script>',()=>'<script>'+start.replaceAll('</script','<\\/script')+'</script>')
- .replace('</head>',()=>'<style>[data-lam="chinh"]{display:none!important}</style><!-- '+fs.readFileSync(path.join(modules,'three/LICENSE'),'utf8')+' --></head>');
+ .replace('</head>',()=>'<style>.app-home nav{display:none!important}[data-lam="chinh"]{display:none!important}</style><!-- '+fs.readFileSync(path.join(modules,'three/LICENSE'),'utf8')+' --></head>');
 for(const name of fs.readdirSync('web-3d').filter(n=>n.endsWith('.jpg'))){
  html=html.replaceAll(name,'data:image/jpeg;base64,'+fs.readFileSync('web-3d/'+name).toString('base64'));
 }

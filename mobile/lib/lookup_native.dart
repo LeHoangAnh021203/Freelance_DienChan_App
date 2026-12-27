@@ -54,10 +54,12 @@ class _ViewerState extends State<_Viewer> {
   Widget build(BuildContext context) => WebViewWidget(controller: controller);
 }
 
-Widget libraryViewer(String config) => _Library(config);
+Widget libraryViewer(String config, ValueChanged<String> onAction) =>
+    _Library(config, onAction);
 
 class _Library extends StatefulWidget {
-  const _Library(this.config);
+  const _Library(this.config, this.onAction);
+  final ValueChanged<String> onAction;
   final String config;
   @override
   State<_Library> createState() => _LibraryState();
@@ -73,6 +75,12 @@ class _LibraryState extends State<_Library> {
 
   Future<void> load() async {
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await controller.addJavaScriptChannel(
+      'DienChanHost',
+      onMessageReceived: (message) {
+        if (mounted) widget.onAction(message.message);
+      },
+    );
     await controller.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) async {

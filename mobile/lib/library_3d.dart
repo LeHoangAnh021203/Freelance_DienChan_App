@@ -40,36 +40,7 @@ class _FeaturePage extends StatelessWidget {
         ],
       ),
       body: SafeArea(
-        child: ValueListenableBuilder<Set<HealthCondition>?>(
-          valueListenable: healthProfile,
-          builder: (context, profile, _) {
-            if (!lookupAvailable) {
-              return switch (section) {
-                'dspd' => const _ProtocolListPageBody(),
-                'dsdh' => const _ReflexMapListPageBody(),
-                'tracuu' => _AcupointLookupPageBody(initialCode: code),
-                _ => Center(
-                  child: Text(
-                    tr(
-                      'Thiết bị chưa hỗ trợ mô hình 3D.',
-                      '3D is unavailable on this device.',
-                    ),
-                  ),
-                ),
-              };
-            }
-            final config = jsonEncode({
-              'section': section,
-              'search': search,
-              'code': code,
-              'health': profile?.map((c) => _conditionKeys[c]!).toList(),
-            });
-            return KeyedSubtree(
-              key: ValueKey(config),
-              child: libraryViewer(config),
-            );
-          },
-        ),
+        child: _FeatureViewer(section: section, code: code, search: search),
       ),
     );
   }
@@ -86,4 +57,73 @@ void _openFeature(
       builder: (_) => _FeaturePage(section, code: code, search: search),
     ),
   );
+}
+
+class _FeatureViewer extends StatelessWidget {
+  const _FeatureViewer({required this.section, this.code, this.search = false});
+  final String section;
+  final String? code;
+  final bool search;
+
+  void _handleAction(BuildContext context, String action) {
+    if (!context.mounted) return;
+    switch (action) {
+      case 'hoso':
+        _openHealthProfile(context);
+      case 'ketnoi':
+        _openCommunityPage(context);
+      case 'gioithieu':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const _IntroArticlesPage()),
+        );
+      case 'khoahoc':
+      case 'dungcu':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _LegacyModulePage(
+              module: dienChanModules[action == 'khoahoc' ? 4 : 3],
+            ),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Set<HealthCondition>?>(
+      valueListenable: healthProfile,
+      builder: (context, profile, _) {
+        if (!lookupAvailable) {
+          return switch (section) {
+            'dspd' => const _ProtocolListPageBody(),
+            'dsdh' => const _ReflexMapListPageBody(),
+            'tracuu' => _AcupointLookupPageBody(initialCode: code),
+            _ => Center(
+              child: Text(
+                tr(
+                  'Thiết bị chưa hỗ trợ mô hình 3D.',
+                  '3D is unavailable on this device.',
+                ),
+              ),
+            ),
+          };
+        }
+        final config = jsonEncode({
+          'section': section,
+          'search': search,
+          'code': code,
+          'health': profile?.map((c) => _conditionKeys[c]!).toList(),
+        });
+        return KeyedSubtree(
+          key: ValueKey(config),
+          child: libraryViewer(
+            config,
+            (action) => _handleAction(context, action),
+          ),
+        );
+      },
+    );
+  }
 }

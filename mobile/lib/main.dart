@@ -215,6 +215,7 @@ class DemoShell extends StatefulWidget {
 
 class _DemoShellState extends State<DemoShell> {
   int tab = 0;
+  int homeVisit = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +225,7 @@ class _DemoShellState extends State<DemoShell> {
     final isNestfind = preset.id == 'clinical';
 
     final pages = [
-      HomeTab(preset: preset),
+      HomeTab(key: ValueKey(homeVisit), preset: preset),
       ProfileTab(preset: preset, onLogout: widget.onLogout),
     ];
     final safeTab = tab.clamp(0, pages.length - 1);
@@ -252,7 +253,10 @@ class _DemoShellState extends State<DemoShell> {
         bottomNavigationBar: isFinflow
             ? _FinflowBottomBar(
                 selectedIndex: safeTab,
-                onTap: (value) => setState(() => tab = value),
+                onTap: (value) => setState(() {
+                  if (value == 0 && tab == 0 && lookupAvailable) homeVisit++;
+                  tab = value;
+                }),
               )
             : isNestfind
             ? _NestBottomBar(
@@ -2711,6 +2715,40 @@ class _FinflowHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (lookupAvailable) {
+      return SafeArea(
+        bottom: false,
+        child: Column(children: [
+          ColoredBox(
+            color: const Color(0xFF073F3B),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                const Expanded(child: Text('Diện Chẩn', maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
+                const _LanguageToggle(),
+                IconButton(
+                  icon: const Icon(Icons.monitor_heart_outlined, color: Colors.white),
+                  tooltip: tr('Tình trạng sức khỏe', 'Health conditions'),
+                  onPressed: () => _openHealthProfile(context),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: notificationUnreadCount,
+                  builder: (context, count, _) => IconButton(
+                    tooltip: tr('Thông báo', 'Notifications'),
+                    onPressed: () => _openNotifications(context),
+                    icon: Badge.count(count: count, isLabelVisible: count > 0,
+                      child: const Icon(Icons.notifications_none, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          Expanded(child: _FeatureViewer(section: 'nha')),
+        ]),
+      );
+    }
     return ListView(
       key: const ValueKey('finflow-home'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
