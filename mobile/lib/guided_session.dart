@@ -19,15 +19,14 @@ void _loadHealthProfile(SharedPreferences preferences) {
 }
 
 Future<void> _saveHealthProfile(Set<HealthCondition>? conditions) async {
-  healthProfile.value = conditions;
   final preferences = await SharedPreferences.getInstance();
-  if (conditions == null) {
-    await preferences.remove(_healthProfileKey);
-  } else {
-    await preferences.setStringList(_healthProfileKey, [
-      for (final condition in conditions) condition.name,
-    ]);
-  }
+  final saved = conditions == null
+      ? await preferences.remove(_healthProfileKey)
+      : await preferences.setStringList(_healthProfileKey, [
+          for (final condition in conditions) condition.name,
+        ]);
+  if (!saved) throw StateError('Unable to save health profile');
+  healthProfile.value = conditions;
 }
 
 extension _SelfCareProtocolText on SelfCareProtocol {
@@ -281,10 +280,250 @@ class _HealthProfilePageState extends State<_HealthProfilePage> {
   }
 }
 
-Future<void> _openHealthProfile(BuildContext context) => Navigator.push<void>(
-  context,
-  MaterialPageRoute(builder: (_) => const _HealthProfilePage()),
-);
+Future<bool> _promptHealthProfile(
+  BuildContext context, {
+  bool registering = false,
+}) async {
+  if (healthProfile.value != null) return true;
+  return await showDialog<bool>(
+        context: context,
+        builder: (_) => _HealthPrompt(registering: registering),
+      ) ??
+      false;
+}
+
+class _HealthPrompt extends StatefulWidget {
+  const _HealthPrompt({required this.registering});
+  final bool registering;
+  @override
+  State<_HealthPrompt> createState() => _HealthPromptState();
+}
+
+class _HealthPromptState extends State<_HealthPrompt> {
+  static const teal = Color(0xFF085D52);
+  final selected = <HealthCondition>{};
+  bool saving = false;
+  bool failed = false;
+
+  Future<void> save(Set<HealthCondition> values) async {
+    if (saving) return;
+    setState(() {
+      saving = true;
+      failed = false;
+    });
+    try {
+      await _saveHealthProfile(values);
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !saving,
+      child: Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 6, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Trước khi bắt đầu', 'Before you start'),
+                        style: const TextStyle(
+                          color: Color(0xFF12332E),
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: saving
+                          ? null
+                          : () => Navigator.pop(context, false),
+                      tooltip: tr('Đóng', 'Close'),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        tr(
+                          'Bạn có đang gặp tình trạng nào không?',
+                          'Do any of these apply to you?',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(
+                          'App dùng thông tin này để nhắc những huyệt bạn cần tránh. Chỉ hỏi một lần và chỉ lưu trên máy này.',
+                          'Your answers help flag points to avoid. We ask once and store them only on this device.',
+                        ),
+                        style: const TextStyle(fontSize: 15, height: 1.35),
+                      ),
+                      const SizedBox(height: 14),
+                      OutlinedButton(
+                        onPressed: saving ? null : () => save({}),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: teal,
+                          minimumSize: const Size.fromHeight(50),
+                          side: const BorderSide(color: teal, width: 1.6),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        child: Text(
+                          tr(
+                            'Tôi không có tình trạng nào',
+                            'None of these apply to me',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        tr('Nếu có, chọn ở đây', 'Select all that apply'),
+                        style: const TextStyle(
+                          color: Color(0xFF46625E),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      for (final item in HealthCondition.values)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Material(
+                            color: selected.contains(item)
+                                ? const Color(0xFFE1F4EE)
+                                : Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                              side: BorderSide(
+                                color: selected.contains(item)
+                                    ? teal
+                                    : const Color(0xFFC4D6D2),
+                                width: 1.4,
+                              ),
+                            ),
+                            child: CheckboxListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              controlAffinity: ListTileControlAffinity.leading,
+                              activeColor: teal,
+                              checkboxShape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              value: selected.contains(item),
+                              title: Text(
+                                tr(item.vi, item.en),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              onChanged: saving
+                                  ? null
+                                  : (value) => setState(() {
+                                      if (value == true) {
+                                        selected.add(item);
+                                      } else {
+                                        selected.remove(item);
+                                      }
+                                    }),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (failed)
+                Text(
+                  tr(
+                    'Chưa lưu được. Vui lòng thử lại.',
+                    'Could not save. Please try again.',
+                  ),
+                  style: const TextStyle(color: Colors.red),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+                child: Column(
+                  children: [
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: teal,
+                        minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      onPressed: saving || selected.isEmpty
+                          ? null
+                          : () => save({...selected}),
+                      child: Text(
+                        tr('Lưu hồ sơ', 'Save profile'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (widget.registering)
+                      TextButton(
+                        onPressed: saving
+                            ? null
+                            : () => Navigator.pop(context, true),
+                        child: Text(tr('Để sau', 'Not now')),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _openHealthProfile(BuildContext context) async {
+  if (healthProfile.value == null) {
+    await _promptHealthProfile(context);
+    return;
+  }
+  await Navigator.push<void>(
+    context,
+    MaterialPageRoute(builder: (_) => const _HealthProfilePage()),
+  );
+}
 
 /// Khai sức khỏe (lần đầu) → hỏi dấu hiệu cần đi khám → mở phiên day huyệt.
 Future<void> _startGuidedSession(

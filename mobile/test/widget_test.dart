@@ -290,6 +290,73 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  Future<void> submitValidRegistration(WidgetTester tester) async {
+    await openProfileAsGuest(tester);
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nguyễn An');
+    await tester.enterText(find.byType(TextFormField).at(1), 'an@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), 'mat-khau-123');
+    await tester.ensureVisible(find.text('Tạo tài khoản'));
+    await tester.tap(find.text('Tạo tài khoản'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Hồ sơ đã lưu không bị hỏi lại khi đăng ký', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'medical_disclaimer_v1': true,
+      'health_conditions_v1': <String>['lowBp'],
+    });
+    await submitValidRegistration(tester);
+    expect(find.text('Trước khi bắt đầu'), findsNothing);
+    expect(backend.users, hasLength(1));
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'health_conditions_v1',
+      ),
+      ['lowBp'],
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Để sau không được xem là không có tình trạng nào', (
+    tester,
+  ) async {
+    await submitValidRegistration(tester);
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
+    expect(backend.users, hasLength(1));
+    expect(healthProfile.value, isNull);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        'health_conditions_v1',
+      ),
+      isFalse,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Xác nhận không có tình trạng nào được lưu khi tạo hồ sơ', (
+    tester,
+  ) async {
+    await submitValidRegistration(tester);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    expect(backend.users, isEmpty);
+    await tester.tap(find.text('Tạo tài khoản'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tôi không có tình trạng nào'));
+    await tester.pumpAndSettle();
+    expect(backend.users, hasLength(1));
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'health_conditions_v1',
+      ),
+      <String>[],
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Đăng ký tài khoản mới', (tester) async {
     await openProfileAsGuest(tester);
     await tester.tap(find.text('Đăng ký'));
@@ -309,6 +376,21 @@ void main() {
     await tester.ensureVisible(find.text('Tạo tài khoản'));
     await tester.tap(find.text('Tạo tài khoản'));
     await tester.pumpAndSettle();
+    expect(find.text('Trước khi bắt đầu'), findsOneWidget);
+    expect(backend.users, isEmpty);
+    expect(find.byType(CheckboxListTile), findsNWidgets(7));
+    await tester.tap(find.text('Đang uống thuốc huyết áp'));
+    await tester.pump();
+    await tester.tap(find.text('Huyết áp cao'));
+    await tester.pump();
+    await tester.tap(find.text('Lưu hồ sơ'));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'health_conditions_v1',
+      ),
+      unorderedEquals(['bpMedication', 'highBp']),
+    );
     expect(find.text('Trần Bình'), findsOneWidget);
     expect(backend.users.values.single['email'], 'binh@example.com');
     await tester.pumpWidget(const SizedBox());
