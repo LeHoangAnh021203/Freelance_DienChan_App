@@ -430,6 +430,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final entry in [
+    ('Phác đồ điều trị bệnh', 'Phác đồ 3D'),
+    ('Tra cứu đồ hình', 'Đồ hình 3D'),
+    ('', 'Dưỡng sinh'),
+  ]) {
+    testWidgets('Mở thư viện từ ${entry.$2} và cập nhật hồ sơ', (tester) async {
+      await tester.pumpWidget(const MultiDemoApp());
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      for (final title in [entry.$1, entry.$2].where((s) => s.isNotEmpty)) {
+        await tester.ensureVisible(find.text(title));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Thư viện 3D'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.monitor_heart_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Động kinh'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   Future<void> openInsomnia(WidgetTester tester) async {
     await tester.pumpWidget(const MultiDemoApp());
     await tester.pumpAndSettle();

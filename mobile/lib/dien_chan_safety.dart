@@ -11,6 +11,7 @@ enum HealthCondition {
   lowBp('Huyết áp thấp', 'Low blood pressure'),
   pregnant('Đang mang thai', 'Pregnant'),
   hemorrhoids('Bệnh trĩ', 'Hemorrhoids'),
+  epilepsy('Động kinh', 'Epilepsy'),
   stomachUlcer('Loét dạ dày', 'Stomach ulcer');
 
   const HealthCondition(this.vi, this.en);

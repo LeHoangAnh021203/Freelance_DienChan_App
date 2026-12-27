@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -47,6 +48,48 @@ class _ViewerState extends State<_Viewer> {
   void didUpdateWidget(_Viewer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.data != widget.data) sync();
+  }
+
+  @override
+  Widget build(BuildContext context) => WebViewWidget(controller: controller);
+}
+
+Widget libraryViewer(String config) => _Library(config);
+
+class _Library extends StatefulWidget {
+  const _Library(this.config);
+  final String config;
+  @override
+  State<_Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends State<_Library> {
+  final controller = WebViewController();
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onNavigationRequest: (request) async {
+          final uri = Uri.parse(request.url);
+          if (uri.scheme == 'tel') await launchUrl(uri);
+          return uri.scheme == 'file' && uri.path.endsWith('/library.html')
+              ? NavigationDecision.navigate
+              : NavigationDecision.prevent;
+        },
+        onPageFinished: (url) {
+          if (mounted && Uri.parse(url).path.endsWith('/library.html')) {
+            controller.runJavaScript('window.startLibrary(${widget.config})');
+          }
+        },
+      ),
+    );
+    await controller.loadFlutterAsset('assets/models/library.html');
   }
 
   @override

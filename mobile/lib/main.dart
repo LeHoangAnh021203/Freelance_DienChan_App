@@ -23,6 +23,9 @@ import 'bqc_digitized.dart';
 import 'dien_chan_safety.dart';
 import 'face_alignment_service.dart';
 
+import 'lookup_native.dart' if (dart.library.js_interop) 'lookup_web.dart';
+
+part 'library_3d.dart';
 part 'auth_pages.dart';
 part 'auth_session.dart';
 part 'community_chat.dart';
@@ -3922,6 +3925,8 @@ class _LegacyEntryPanel extends StatelessWidget {
               _LegacyModuleTile(module: dienChanModules[2]),
               const SizedBox(height: 8),
               _LegacyModuleTile(module: dienChanModules[1]),
+              const SizedBox(height: 8),
+              _libraryTile(context, 'dsinh'),
             ],
           );
         },
@@ -4959,7 +4964,11 @@ class _AcupointFocusBanner extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.my_location_rounded, color: Color(0xFFE53935)),
+            if (webLocations.containsKey(point.code))
+              TextButton(
+                onPressed: () => _openLibrary(context, 'tracuu', code: point.code),
+                child: Text(tr('Công dụng', 'Details')),
+              ),
           ],
         ),
       ),
@@ -5398,6 +5407,8 @@ class _ProtocolListPageBodyState extends State<_ProtocolListPageBody> {
             const SizedBox(height: 10),
             const _EmergencyCard(),
             const SizedBox(height: 10),
+            _libraryTile(context, 'dspd'),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               children: [
@@ -5584,8 +5595,10 @@ class _ReflexMapListPageBody extends StatelessWidget {
       builder: (context, language, _) {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-          children: _maps
-              .map(
+          children: [
+            _libraryTile(context, 'dsdh'),
+            const SizedBox(height: 12),
+            ..._maps.map(
                 (map) => GestureDetector(
                   onTap: () => Navigator.push(
                     context,
@@ -5639,8 +5652,8 @@ class _ReflexMapListPageBody extends StatelessWidget {
                     ),
                   ),
                 ),
-              )
-              .toList(),
+              ),
+          ],
         );
       },
     );
