@@ -40,61 +40,35 @@ class _FeaturePage extends StatelessWidget {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Material(
-              color: const Color(0xFFFFF3D8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: Text(
-                  tr(
-                    'Bản thử · Nội dung đang chờ duyệt chuyên môn.',
-                    'Preview · Content pending professional review.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF65420A),
+        child: ValueListenableBuilder<Set<HealthCondition>?>(
+          valueListenable: healthProfile,
+          builder: (context, profile, _) {
+            if (!lookupAvailable) {
+              return switch (section) {
+                'dspd' => const _ProtocolListPageBody(),
+                'dsdh' => const _ReflexMapListPageBody(),
+                'tracuu' => _AcupointLookupPageBody(initialCode: code),
+                _ => Center(
+                  child: Text(
+                    tr(
+                      'Thiết bị chưa hỗ trợ mô hình 3D.',
+                      '3D is unavailable on this device.',
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Expanded(
-              child: ValueListenableBuilder<Set<HealthCondition>?>(
-                valueListenable: healthProfile,
-                builder: (context, profile, _) {
-                  if (!lookupAvailable) {
-                    return switch (section) {
-                      'dspd' => const _ProtocolListPageBody(),
-                      'dsdh' => const _ReflexMapListPageBody(),
-                      'tracuu' => _AcupointLookupPageBody(initialCode: code),
-                      _ => Center(
-                        child: Text(
-                          tr(
-                            'Thiết bị chưa hỗ trợ mô hình 3D.',
-                            '3D is unavailable on this device.',
-                          ),
-                        ),
-                      ),
-                    };
-                  }
-                  final config = jsonEncode({
-                    'section': section,
-                    'search': search,
-                    'code': code,
-                    'health': profile?.map((c) => _conditionKeys[c]!).toList(),
-                  });
-                  return KeyedSubtree(
-                    key: ValueKey(config),
-                    child: libraryViewer(config),
-                  );
-                },
-              ),
-            ),
-          ],
+              };
+            }
+            final config = jsonEncode({
+              'section': section,
+              'search': search,
+              'code': code,
+              'health': profile?.map((c) => _conditionKeys[c]!).toList(),
+            });
+            return KeyedSubtree(
+              key: ValueKey(config),
+              child: libraryViewer(config),
+            );
+          },
         ),
       ),
     );
