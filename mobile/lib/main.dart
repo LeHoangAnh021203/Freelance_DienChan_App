@@ -307,6 +307,29 @@ class _FinflowBottomBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   void _openCamera(BuildContext context) {
+    if (kIsWeb && Uri.base.host == 'freelance-dien-chan-app.vercel.app') {
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.camera_alt_outlined, color: Color(0xFF085D52)),
+          title: Text(tr('Đang bảo trì', 'Under maintenance')),
+          content: Text(
+            tr(
+              'Tính năng chụp ảnh đang được hoàn thiện. Bạn vui lòng quay lại sau nhé.',
+              'We’re still working on the camera feature. Please try again later.',
+            ),
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('Đóng', 'Close')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
