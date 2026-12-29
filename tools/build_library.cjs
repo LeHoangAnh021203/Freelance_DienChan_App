@@ -30,3 +30,43 @@ for(const name of fs.readdirSync('web-3d').filter(n=>n.endsWith('.jpg'))){
  html=html.replaceAll(name,'data:image/jpeg;base64,'+fs.readFileSync('web-3d/'+name).toString('base64'));
 }
 fs.writeFileSync('mobile/assets/models/library.html',html);
+
+// Web serves the controls first. Native webviews retain the single offline file.
+const out='mobile/web/interactive';
+fs.mkdirSync(out,{recursive:true});
+const build=(options)=>require('esbuild').buildSync({
+ bundle:true,write:false,minify:true,nodePaths:[modules],...options
+}).outputFiles[0].text;
+const scene=build({entryPoints:['web-3d/mat3d.js'],globalName:'DienChanScene',format:'iife'});
+const lazyScene=`
+async function taoCanh(...args) {
+  if (!window.DienChanScene) {
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const timer=setTimeout(()=>reject(Error('3D timeout')),30000);
+      script.src='scene.js';
+      script.onload=()=>{clearTimeout(timer);resolve()};
+      script.onerror=()=>{clearTimeout(timer);reject(Error('3D download failed'))};
+      document.head.append(script);
+    });
+  }
+  return window.DienChanScene.taoCanh(...args);
+}`;
+const controls=build({format:'esm',stdin:{
+ contents:read('app.js').replace("import { taoCanh } from './mat3d.js';",()=>lazyScene),
+ sourcefile:'app.js',resolveDir:path.resolve('web-3d')
+}});
+const license=fs.readFileSync(path.join(modules,'three/LICENSE'),'utf8');
+fs.writeFileSync(out+'/scene.js', '/*'+license+'*/\n'+read('khuon-mat.js')+'\n'+read('ban-tay.js')+'\n'+scene);
+let shell=read('index.html')
+ .replace('<head>','<head><base href="/interactive/">')
+ .replace(/<link [^>]*fonts.googleapis.com[^>]*>/g,'')
+ .replace(/<script type="importmap">.*?<\/script>/,'')
+ .replace(/<script src="([\w-]+\.js)"><\/script>/g,(_,name)=>
+    ['khuon-mat.js','ban-tay.js'].includes(name)?'':'<script>'+read(name)+'</script>')
+ .replace('<script type="module" src="app.js"></script>',()=>'<script>'+start.replace(bundle,()=>controls).replaceAll('</script','<\\/script')+'</script>')
+ .replace('</head>', '<style>.app-home nav,[data-lam="chinh"]{display:none!important}</style></head>');
+for(const name of fs.readdirSync('web-3d').filter(n=>n.endsWith('.jpg'))){
+ fs.copyFileSync('web-3d/'+name,out+'/'+name);
+}
+fs.writeFileSync(out+'/index.html',shell);

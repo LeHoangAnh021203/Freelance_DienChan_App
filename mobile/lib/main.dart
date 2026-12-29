@@ -232,7 +232,6 @@ class DemoShell extends StatefulWidget {
 
 class _DemoShellState extends State<DemoShell> {
   int tab = 0;
-  int homeVisit = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +241,7 @@ class _DemoShellState extends State<DemoShell> {
     final isNestfind = preset.id == 'clinical';
 
     final pages = [
-      HomeTab(key: ValueKey(homeVisit), preset: preset),
+      HomeTab(preset: preset),
       ProfileTab(preset: preset, onLogout: widget.onLogout),
     ];
     final safeTab = tab.clamp(0, pages.length - 1);
@@ -263,17 +262,33 @@ class _DemoShellState extends State<DemoShell> {
                     ? const Color(0xFF151D1A)
                     : Colors.white,
               ),
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: pages[safeTab],
-        ),
+        body: isFinflow && kIsWeb
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Keep the WebGL surface mounted without accepting background taps.
+                  TickerMode(
+                    enabled: safeTab == 0,
+                    child: ExcludeSemantics(
+                      excluding: safeTab != 0,
+                      child: IgnorePointer(ignoring: safeTab != 0, child: pages.first),
+                    ),
+                  ),
+                  if (safeTab != 0)
+                    ColoredBox(color: preset.background, child: pages[safeTab]),
+                ],
+              )
+            : pages[safeTab],
         bottomNavigationBar: isFinflow
             ? _FinflowBottomBar(
                 selectedIndex: safeTab,
-                onTap: (value) => setState(() {
-                  if (value == 0 && tab == 0 && lookupAvailable) homeVisit++;
-                  tab = value;
-                }),
+                onTap: (value) {
+                  if (value == 0 && tab == 0) {
+                    returnToFeatureHome();
+                  } else if (tab != value) {
+                    setState(() => tab = value);
+                  }
+                },
               )
             : isNestfind
             ? _NestBottomBar(

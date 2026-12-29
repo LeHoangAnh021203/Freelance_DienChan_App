@@ -3,6 +3,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+WebViewController? _homeController;
+
+void returnToFeatureHome() {
+  _homeController?.runJavaScript(
+    "window.dispatchEvent(new Event('dienchan-home'))",
+  );
+}
+
 bool get lookupAvailable => WebViewPlatform.instance != null;
 Widget lookupViewer(String data) => _Viewer(data);
 
@@ -73,7 +81,16 @@ class _LibraryState extends State<_Library> {
     load();
   }
 
+  @override
+  void dispose() {
+    if (identical(_homeController, controller)) _homeController = null;
+    super.dispose();
+  }
+
   Future<void> load() async {
+    if (jsonDecode(widget.config)['section'] == 'nha') {
+      _homeController = controller;
+    }
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
     await controller.addJavaScriptChannel(
       'DienChanHost',

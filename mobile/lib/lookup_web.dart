@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'package:flutter/material.dart';
@@ -47,16 +48,24 @@ class _LibraryFrame extends StatefulWidget {
   State<_LibraryFrame> createState() => _LibraryFrameState();
 }
 
+web.HTMLIFrameElement? _homeFrame;
+
+void returnToFeatureHome() {
+  _homeFrame?.dispatchEvent(web.Event('dienchan-home'));
+}
+
 class _LibraryFrameState extends State<_LibraryFrame> {
   web.HTMLIFrameElement? _frame;
+  Timer? _timeout;
+  bool _active = true, _visible = true, _ready = false, _failed = false;
+  int _attempt = 0;
 
-  // An iframe can receive touches through Flutter's modal barrier on web.
-  bool _active = true;
   void _syncInput() {
     final frame = _frame;
-    if (frame == null || !mounted) return;
-    final active = _active;
+    if (frame == null) return;
+    final active = _active && _visible && _ready;
     frame.style.pointerEvents = active ? 'auto' : 'none';
+    frame.style.visibility = _visible && _ready ? 'visible' : 'hidden';
     frame.inert = !active;
     if (!active) frame.blur();
   }
@@ -65,38 +74,97 @@ class _LibraryFrameState extends State<_LibraryFrame> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _active = ModalRoute.isCurrentOf(context) == true;
+    _visible = TickerMode.valuesOf(context).enabled;
     _syncInput();
   }
 
   @override
-  Widget build(BuildContext context) => HtmlElementView.fromTagName(
-    tagName: 'iframe',
-    onElementCreated: (element) {
-      if (!mounted) return;
-      final frame = element as web.HTMLIFrameElement;
-      _frame = frame;
-      _syncInput();
-      frame.title = 'Diện Chẩn';
-      frame.addEventListener(
-        'dienchan-action',
-        ((web.Event event) {
-          final action = (event as web.CustomEvent).detail;
-          if (action != null && action.isA<JSString>()) {
-            if (mounted && !frame.inert) {
-              widget.onAction((action as JSString).toDart);
-            }
-          }
-        }).toJS,
+  void dispose() {
+    _timeout?.cancel();
+    if (identical(_homeFrame, _frame)) _homeFrame = null;
+    _frame = null;
+    super.dispose();
+  }
+
+  void _attach(Object element) {
+    if (!mounted) return;
+    final frame = element as web.HTMLIFrameElement;
+    _frame = frame;
+    final config = jsonDecode(widget.config);
+    if (config['section'] == 'nha') _homeFrame = frame;
+    _syncInput();
+    frame.title = 'Diện Chẩn';
+    frame.style.border = '0';
+    frame.addEventListener(
+      'dienchan-action',
+      ((web.Event event) {
+        if (frame != _frame || frame.inert) return;
+        final action = (event as web.CustomEvent).detail;
+        if (action != null && action.isA<JSString>()) {
+          widget.onAction((action as JSString).toDart);
+        }
+      }).toJS,
+    );
+    frame.addEventListener(
+      'dienchan-ready',
+      ((web.Event event) {
+        if (frame != _frame) return;
+        _timeout?.cancel();
+        setState(() {
+          _ready = true;
+          _failed = false;
+        });
+        _syncInput();
+      }).toJS,
+    );
+    frame.onLoad.listen((_) {
+      if (frame != _frame) return;
+      frame.contentWindow?.postMessage(
+        {'type': 'startLibrary', 'config': config}.jsify(),
+        web.window.location.origin.toJS,
       );
-      frame.style.border = '0';
-      frame.onLoad.listen((_) {
-        if (!mounted) return;
-        frame.contentWindow?.postMessage(
-          {'type': 'startLibrary', 'config': jsonDecode(widget.config)}.jsify(),
-          web.window.location.origin.toJS,
-        );
-      });
-      frame.src = 'assets/assets/models/library.html';
-    },
+    });
+    _timeout = Timer(const Duration(seconds: 12), () {
+      if (mounted && !_ready) setState(() => _failed = true);
+    });
+    frame.src = 'interactive/';
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      HtmlElementView.fromTagName(
+        key: ValueKey(_attempt),
+        tagName: 'iframe',
+        onElementCreated: _attach,
+      ),
+      if (!_ready)
+        ColoredBox(
+          color: const Color(0xFF073F3B),
+          child: Center(
+            child: _failed
+                ? FilledButton(
+                    onPressed: () => setState(() {
+                      _failed = false;
+                      _attempt++;
+                      _frame = null;
+                    }),
+                    child: const Text('Tải lại nội dung'),
+                  )
+                : const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: Color(0xFFFFC24B)),
+                      SizedBox(height: 16),
+                      Text(
+                        'Đang tải Diện Chẩn…',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+    ],
   );
 }
