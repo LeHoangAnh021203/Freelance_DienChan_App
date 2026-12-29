@@ -27,7 +27,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 #san{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 42%,#1B7A72 0,#0B5D57 38%,#073F3B 78%)}
 #san canvas{position:absolute;inset:0;touch-action:none;display:block}
 #nhan{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#nhan b{position:absolute;left:0;top:0;color:#0A2E2B;line-height:1;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 2px #fff,0 0 2px #fff,1px 0 1px #fff,-1px 0 1px #fff,0 1px 1px #fff,0 -1px 1px #fff;will-change:transform}
+#nhan b{position:absolute;left:0;top:0;color:#0A2E2B;line-height:1;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 2px #fff,0 0 2px #fff,1px 0 1px #fff,-1px 0 1px #fff,0 1px 1px #fff,0 -1px 1px #fff;}
 #nhan b.canh{color:#8A4B00}#nhan b.on{color:#C81E14;z-index:2;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,1.5px 0 1px #fff,-1.5px 0 1px #fff,0 1.5px 1px #fff,0 -1.5px 1px #fff}
 #nhan b.t{background:var(--deep);color:#fff;text-shadow:none;padding:.25em .4em;font-weight:600;font-size:.66rem;border-radius:5px}
 #nutsan{position:absolute;inset:auto 0 10px;display:flex;justify-content:center;gap:8px;pointer-events:none}#nutsan button{pointer-events:auto}
@@ -81,7 +81,7 @@ nav button[aria-current=page]{color:var(--teal);border-top-color:var(--teal);fon
 @media(max-width:899px){#app[data-m=tracuu] .rong{display:none}#app:is([data-m=tracuu],[data-m=dohinh],[data-m=bai],[data-m=xoa]):not([data-mo="1"]) #bang{border-radius:20px 20px 0 0;margin-top:-18px;position:relative;z-index:1}#app:is([data-m=tracuu],[data-m=dohinh],[data-m=bai],[data-m=xoa]) #man{padding:4px 16px 14px;gap:9px;font-size:.93rem;line-height:1.45}#app:is([data-m=dohinh],[data-m=bai],[data-m=xoa]) h1{font-size:1.15rem;line-height:1.25}#app:is([data-m=dohinh],[data-m=bai],[data-m=xoa]) .lat{margin:auto -16px -14px;bottom:-14px;padding:5px 16px}#app:is([data-m=dohinh],[data-m=bai],[data-m=xoa]) .lat button{width:44px;height:44px}#app[data-m=tracuu] .tim{height:44px;border-width:1.5px;border-radius:22px}#app:is([data-m=tracuu],[data-m=dohinh]) .hop{padding:9px 14px;border-radius:12px}#app:is([data-m=tracuu],[data-m=dohinh]) #nutsan{bottom:26px}#app:is([data-m=tracuu],[data-m=dohinh]) #nutsan button{height:38px;font-size:.78rem}#app:is([data-m=bai],[data-m=xoa]) #man>.lui{min-height:32px}}
 #keo{display:none}.giua{align-self:center}.kk summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--teal);list-style:none}.kk summary::-webkit-details-marker{display:none}.kk summary::after{content:'+';margin-left:auto;font-size:1.3rem}.kk[open] summary::after{content:'−'}.kk p{margin-top:8px}.nhacHS{width:100%;padding:10px 14px;border:0;border-radius:12px;background:var(--warn);text-align:left;font-weight:600;font-size:.92rem;line-height:1.4}
 @media(max-width:899px){#app[data-m=dohinh] #dauSan{display:block;position:absolute;top:10px;left:12px;z-index:2}#app[data-m=dohinh] .rong{display:none}#app[data-m=dohinh] #ben{inset:62px 0 auto}#dauSan button.veDH{display:flex;align-items:center;gap:4px;width:auto;height:44px;padding:0 16px 0 8px;border-radius:22px;background:#073F3Bd9;font-weight:600;font-size:.92rem}#dauSan .veDH svg{width:20px;height:20px}#app[data-m=hoso]{grid-template-rows:0 minmax(0,1fr)}#app[data-m=hoso] #nutsan,#app[data-m=hoso] #ben{display:none}}
-@media(max-width:899px){#app[data-keo="1"] #keo{display:grid;place-items:center;flex:none;width:100%;height:24px;margin-bottom:-10px;padding:0;border:0;background:none;touch-action:none;z-index:2}#keo i{width:44px;height:5px;border-radius:3px;background:#A9C4BF}#app[data-mo="1"] #keo{height:34px;margin-bottom:-12px}
+@media(max-width:899px){#app[data-keo="1"] #keo{display:grid;place-items:center;flex:none;width:100%;height:24px;margin-bottom:0;padding:0;border:0;background:none;touch-action:none;z-index:2}#keo i{width:44px;height:5px;border-radius:3px;background:#A9C4BF}#app[data-mo="1"] #keo{height:34px;margin-bottom:0}
 #app[data-mo="1"]{grid-template-rows:var(--khoa) minmax(0,1fr)!important}#app[data-mo="1"] #bang{position:fixed!important;inset:16dvh 0 0!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:22px 22px 0 0;box-shadow:0 -6px 30px #05201E66;z-index:3}#app[data-mo="1"] #man{overscroll-behavior:none}}
 .dsDC{display:flex;flex-direction:column}.dsDC details{border-bottom:1px solid var(--line)}.dsDC summary{display:flex;align-items:center;gap:14px;min-height:84px;padding:8px 0;cursor:pointer;list-style:none}.dsDC summary::-webkit-details-marker{display:none}.dsDC summary::after{content:'+';margin-left:auto;font-size:1.5rem;color:var(--teal)}.dsDC details[open] summary::after{content:'−'}.dsDC summary svg{flex:none;width:68px;height:68px;padding:4px;border-radius:14px;background:#EAF3F1;stroke:none}.dsDC small{display:block;margin-top:2px;color:var(--soft);font-size:.86rem}.dsDC details>p,.dsDC details>.hop{margin-bottom:12px}
 .tenDH{font-size:1.3rem;line-height:1.3;text-wrap:balance}#kqBP{display:flex;flex-direction:column}#kqBP .muc:first-child{margin-top:4px}
@@ -122,5 +122,29 @@ dialog::backdrop{background:#05201Ecc}dialog>div{display:flex;flex-direction:col
 <script src="ban-tay.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="app.js"></script>
+<style>
+html,body{height:100%;width:100%}
+#app,#san,#man,#bang{min-height:0}
+#man{overflow-x:hidden;scroll-padding-block:12px}
+#tb,#tai{pointer-events:none}#tai{background:var(--deep)}
+#tai button{pointer-events:auto;color:var(--deep);background:white;border:0;border-radius:12px;min-height:44px;margin-top:12px}
+#san:not(.ready) #nutsan{visibility:hidden}
+button,a,summary,label{touch-action:manipulation}
+button:active{filter:brightness(.93)}
+@media(max-width:899px){
+ #app:not([data-mo="1"]) #bang{margin-top:0!important}
+ #app[data-keo="1"] #keo{height:32px;margin:0}
+ #app[data-m=tracuu] #nutsan{bottom:5px}
+ #app[data-m=dohinh] #nutsan{bottom:5px}
+ #dauSan{pointer-events:none}#dauSan button{pointer-events:auto}
+ #app[data-m=pd] #bang{max-height:42dvh}
+ #app[data-m=lam] #bang{overflow:visible}
+}
+@media(max-width:899px) and (max-height:480px){
+ #app:not([data-day="1"]):not([data-mo="1"]){grid-template-rows:30% minmax(0,1fr)}
+ #app[data-m=nha]:focus-within:has(input:focus),#app[data-m=dspd]:has(input:focus),#app[data-m=dsdh]:has(input:focus){grid-template-rows:0 minmax(0,1fr)}
+ #ben{display:none}
+}
+</style>
 </body>
 </html>

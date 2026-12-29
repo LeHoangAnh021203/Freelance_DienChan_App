@@ -197,13 +197,29 @@ async function moPD(k) { const p = PHACDO.find(x => x.id === k), b = p.ky?.find(
 const vaoBai = k => { const b = BAI[k], y = b.ky.find(x => luu.benh?.includes(x)); if (y) return hoi(`<h1>Không tự làm bài này</h1><div class="hop do">Bài này không dùng khi đang mang thai, trừ khi bác sĩ và người hướng dẫn đồng ý.</div>`, [['Đóng', '']]); di('bai0', { bai: k, b: 0 }); };
 // ---- khung chữ trên điện thoại: vuốt lên để đọc, kéo xuống hoặc chạm vào mặt để thu lại ----
 const KEO = new Set(['pd', 'dohinh', 'bai', 'bai0', 'xoa', 'tracuu', 'kham', 'cap', 'dspd', 'toi']), HEP = matchMedia('(max-width:899px)'), bang = $('#bang');
-function moKhung(mo, im) { const a = $('#app'), dang = a.dataset.mo === '1'; if (!!mo === dang || (mo && (!HEP.matches || !KEO.has(S.m)))) return; const y0 = bang.getBoundingClientRect().top; if (mo) a.style.setProperty('--khoa', $('#san').clientHeight + 'px'); a.dataset.mo = mo ? 1 : ''; const k = $('#keo'); k.setAttribute('aria-expanded', !!mo); k.setAttribute('aria-label', mo ? 'Thu khung chữ xuống' : 'Kéo khung chữ lên'); if (!mo) man.scrollTop = 0; if (im || matchMedia('(prefers-reduced-motion:reduce)').matches) return; const y1 = bang.getBoundingClientRect().top; bang.animate([{ transform: `translateY(${y0 - y1}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
-{ let y0 = 0, x0 = 0, dinh = 0, xong = 0; const doi = mo => { if (S.m === 'lam') { if (!!S.ct !== !!mo) LAM.chitiet(); } else moKhung(mo); };
-  bang.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dinh = man.scrollTop <= 1 || !!e.target.closest('#keo'); xong = 0; }, { passive: true });
-  bang.addEventListener('touchmove', e => { if (xong || !HEP.matches) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0; if (Math.abs(dy) < Math.abs(dx) * 1.2) return; if (dy < -14 && (S.m === 'lam' || man.scrollHeight > man.clientHeight + 4)) { xong = 1; doi(1); } else if (dy > 36 && dinh) { xong = 1; doi(0); } }, { passive: true });
-  bang.addEventListener('wheel', e => { if (e.deltaY > 0 && man.scrollHeight > man.clientHeight + 4) doi(1); else if (e.deltaY < 0 && man.scrollTop <= 0) doi(0); }, { passive: true });
-  $('#keo').addEventListener('click', () => moKhung($('#app').dataset.mo !== '1'));
-  $('#san').addEventListener('pointerdown', e => { if ($('#app').dataset.mo === '1' && !e.target.closest('#dauSan')) { e.stopPropagation(); e.preventDefault(); moKhung(0); } }, true); }
+function moKhung(mo, im) { const a = $('#app'), dang = a.dataset.mo === '1'; if (!!mo === dang || (mo && (!HEP.matches || !KEO.has(S.m)))) return; bang.getAnimations?.().forEach(a => a.cancel()); const y0 = bang.getBoundingClientRect().top; if (mo) a.style.setProperty('--khoa', $('#san').clientHeight + 'px'); a.dataset.mo = mo ? 1 : ''; const k = $('#keo'); k.setAttribute('aria-expanded', !!mo); k.setAttribute('aria-label', mo ? 'Thu khung chữ xuống' : 'Kéo khung chữ lên'); if (!mo) man.scrollTop = 0; if (im || matchMedia('(prefers-reduced-motion:reduce)').matches) return; const y1 = bang.getBoundingClientRect().top; bang.animate([{ transform: `translateY(${y0 - y1}px)` }, { transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+{
+  // Only the grip moves the panel. Scrolling the list never moves its buttons.
+  const grip = $('#keo');
+  let down = null, dragged = false;
+  grip.addEventListener('pointerdown', e => {
+    down = e.clientY;
+    dragged = false;
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointercancel', () => { down = null; });
+  grip.addEventListener('pointerup', e => {
+    if (down !== null && Math.abs(e.clientY - down) > 18) {
+      dragged = true;
+      moKhung(e.clientY < down);
+    }
+    down = null;
+  });
+  grip.addEventListener('click', e => {
+    if (!dragged || !e.detail) moKhung($('#app').dataset.mo !== '1');
+  });
+  HEP.addEventListener('change', () => moKhung(false, true));
+  $('#san').addEventListener('pointerdown', e => { if ($('#app').dataset.mo === '1' && !e.target.closest('button, #dauSan')) { e.stopPropagation(); e.preventDefault(); moKhung(0); } }, true); }
 const LAM = {
   dsinh: () => di('dsinh'), sauvung: () => vaoBai('sauvung'), chinvung: () => vaoBai('chinvung'), baidau: () => di('bai', { b: 0 }), baisau: () => di('bai', { b: S.b + 1 }), baitruoc: () => di('bai', { b: S.b - 1 }), baixong() { const b = BAI[S.bai]; di(b.pd ? 'nha' : 'dsinh'); bao('Xong bài. Nghỉ một chút, uống nước ấm.'); },
   khoahoc: () => di('kh'), dungcu: () => di('dc'), ketnoi: () => di('kn'), gioithieu: () => di('gt'),
@@ -229,9 +245,32 @@ $('#bThang').onclick = () => C?.nhin('thang', S.m === 'tracuu' ? .86 : 1); $('#b
 $('#bLuoi').onclick = e => { const b = e.currentTarget, x = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', x); C?.luoi(x); };
 if (!embedded && !luu.benh && !luu.hoi && S.m === 'nha') S.m = 'hoso';
 ve();
+if (embedded) {
+  const frame = window.frameElement || window;
+  frame.addEventListener('dienchan-home', () => {
+    if (S.m !== 'nha' || S.tim) LAM.nha();
+    else man.scrollTop = 0;
+  });
+  frame.dispatchEvent(new Event('dienchan-ready'));
+}
 if (embedded?.search && S.m === 'dspd') {
   $('#tim').focus();
   $('#tim').scrollIntoView({block:'nearest'});
 }
-try { C = await taoCanh($('#san'), $('#nhan')); $('#tai').hidden = true; for (const [n, v] of Object.entries(luu.sua)) if (C.H.has(+n)) C.dat(+n, v.slice(0, 3), v.slice(3)); C.khiCham(n => { if (S.m === 'nha' || S.m === 'dspd' || S.m === 'dsdh' || S.m === 'dohinh') di('tracuu', { h: n, tim: '', chinh: false, sau: null }); else if (S.m === 'pd' || S.m === 'tracuu' || S.m === 'lam') chonH(n); }); C.khiVung(i => { if (S.m === 'dohinh') i < 0 ? S.vg >= 0 && chonV(S.vg) : i !== S.vg && chonV(i); }); window.__canh = C; mat(); }
-catch (e) { console.error(e); $('#tai').textContent = 'Máy này không hiện được gương mặt 3D. Các mục khác vẫn dùng được.'; }
+async function loadScene() {
+try { C = await taoCanh($('#san'), $('#nhan')); $('#tai').hidden = true;
+$('#san').classList.add('ready');
+C.luoi($('#bLuoi').getAttribute('aria-pressed') === 'true'); for (const [n, v] of Object.entries(luu.sua)) if (C.H.has(+n)) C.dat(+n, v.slice(0, 3), v.slice(3)); C.khiCham(n => { if (S.m === 'nha' || S.m === 'dspd' || S.m === 'dsdh' || S.m === 'dohinh') di('tracuu', { h: n, tim: '', chinh: false, sau: null }); else if (S.m === 'pd' || S.m === 'tracuu' || S.m === 'lam') chonH(n); }); C.khiVung(i => { if (S.m === 'dohinh') i < 0 ? S.vg >= 0 && chonV(S.vg) : i !== S.vg && chonV(i); }); window.__canh = C; mat(); }
+catch (e) {
+  console.error(e);
+  const status = $('#tai');
+  status.hidden = false;
+  status.innerHTML = '<span>Chưa tải được gương mặt 3D.</span><button type="button">Thử lại</button>';
+  status.querySelector('button').onclick = () => {
+    status.textContent = 'Đang dựng gương mặt…';
+    $('#san canvas')?.remove();
+    loadScene();
+  };
+}
+}
+requestAnimationFrame(() => setTimeout(loadScene, 0));
