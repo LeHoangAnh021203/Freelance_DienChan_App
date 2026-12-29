@@ -5,7 +5,7 @@ import {
 
 let landmarkerPromise;
 
-async function getLandmarker() {
+export async function getLandmarker() {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
       const vision = await FilesetResolver.forVisionTasks(
@@ -24,7 +24,7 @@ async function getLandmarker() {
         minTrackingConfidence: 0.65,
         outputFacialTransformationMatrixes: true,
       });
-    })();
+    })().catch(error => { landmarkerPromise = null; throw error; });
   }
   return landmarkerPromise;
 }
