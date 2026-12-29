@@ -92,6 +92,7 @@ flutter:
     - assets/models/MEDIAPIPE_LICENSE
     - assets/models/lookup.html
     - assets/models/library.html
+    - assets/models/library_en.html
     - assets/images/dienchan_face_front.png
     - assets/images/dienchan_face_side.png
     - assets/images/dienchan_face_side_ref.jpg

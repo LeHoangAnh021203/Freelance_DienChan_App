@@ -92,9 +92,10 @@ class _FeatureViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Set<HealthCondition>?>(
-      valueListenable: healthProfile,
-      builder: (context, profile, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([healthProfile, appLanguage]),
+      builder: (context, _) {
+        final profile = healthProfile.value;
         if (!lookupAvailable) {
           return switch (section) {
             'dspd' => const _ProtocolListPageBody(),
@@ -111,6 +112,7 @@ class _FeatureViewer extends StatelessWidget {
           };
         }
         final config = jsonEncode({
+          'language': appLanguage.value.name,
           'section': section,
           'search': search,
           'code': code,

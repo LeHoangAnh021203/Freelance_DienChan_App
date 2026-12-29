@@ -44,3 +44,10 @@ Future<FaceAlignmentResult> analyzeFacePhoto(XFile file) async {
     );
   }
 }
+
+@JS('openFaceScan')
+external JSPromise<JSAny?> _openFaceScan(JSBoolean english);
+
+Future<void> openFaceScan(bool english) async {
+  await _openFaceScan(english.toJS).toDart;
+}

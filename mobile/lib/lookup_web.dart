@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'app_locale.dart';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
 
@@ -93,7 +95,7 @@ class _LibraryFrameState extends State<_LibraryFrame> {
     final config = jsonDecode(widget.config);
     if (config['section'] == 'nha') _homeFrame = frame;
     _syncInput();
-    frame.title = 'Diện Chẩn';
+    frame.title = tr('Diện Chẩn', 'Dien Chan');
     frame.style.border = '0';
     frame.addEventListener(
       'dienchan-action',
@@ -127,7 +129,8 @@ class _LibraryFrameState extends State<_LibraryFrame> {
     _timeout = Timer(const Duration(seconds: 12), () {
       if (mounted && !_ready) setState(() => _failed = true);
     });
-    frame.src = 'interactive/';
+    // Flutter's debug server falls back to the app shell for directory URLs.
+    frame.src = config['language'] == 'en' ? 'interactive/en.html' : kDebugMode ? 'interactive/index.html' : 'interactive/';
   }
 
   @override
@@ -150,15 +153,15 @@ class _LibraryFrameState extends State<_LibraryFrame> {
                       _attempt++;
                       _frame = null;
                     }),
-                    child: const Text('Tải lại nội dung'),
+                    child: Text(tr('Tải lại nội dung', 'Reload content')),
                   )
-                : const Column(
+                : Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CircularProgressIndicator(color: Color(0xFFFFC24B)),
                       SizedBox(height: 16),
                       Text(
-                        'Đang tải Diện Chẩn…',
+                        tr('Đang tải Diện Chẩn…', 'Loading Dien Chan…'),
                         style: TextStyle(color: Colors.white),
                       ),
                     ],

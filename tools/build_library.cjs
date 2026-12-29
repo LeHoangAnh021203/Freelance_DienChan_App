@@ -1,9 +1,14 @@
-// Run from the repo root with three@0.160.0 and esbuild@0.25.12 on NODE_PATH.
+// Run from the repo root with three@0.160.0 acorn@8 and esbuild@0.25.12 on NODE_PATH.
 const fs=require('node:fs'),path=require('node:path');
 const modules=path.dirname(path.dirname(path.dirname(require.resolve('three'))));
-const read=name=>fs.readFileSync('web-3d/'+name,'utf8');
+const english=require('./english_library.cjs');
+for (const en of [false,true]) {
+const read=name=>{
+ const source=fs.readFileSync('web-3d/'+name,'utf8');
+ return en ? english(name, source) : source;
+};
 const bundle=require('esbuild').buildSync({
-  entryPoints:['web-3d/app.js'],bundle:true,minify:true,format:'esm',
+  stdin:{contents:read('app.js'),resolveDir:path.resolve('web-3d'),sourcefile:'app.js'},bundle:true,minify:true,format:'esm',
   nodePaths:[modules],write:false
 }).outputFiles[0].text;
 // Delay startup until Flutter supplies the route and the local profile.
@@ -29,7 +34,7 @@ let html=read('index.html')
 for(const name of fs.readdirSync('web-3d').filter(n=>n.endsWith('.jpg'))){
  html=html.replaceAll(name,'data:image/jpeg;base64,'+fs.readFileSync('web-3d/'+name).toString('base64'));
 }
-fs.writeFileSync('mobile/assets/models/library.html',html);
+fs.writeFileSync(en?'mobile/assets/models/library_en.html':'mobile/assets/models/library.html',html);
 
 // Web serves the controls first. Native webviews retain the single offline file.
 const out='mobile/web/interactive';
@@ -53,7 +58,7 @@ async function taoCanh(...args) {
   return window.DienChanScene.taoCanh(...args);
 }`;
 const controls=build({format:'esm',stdin:{
- contents:read('app.js').replace("import { taoCanh } from './mat3d.js';",()=>lazyScene),
+ contents:read('app.js').replace("import { taoCanh } from './mat3d.js';", ()=>lazyScene),
  sourcefile:'app.js',resolveDir:path.resolve('web-3d')
 }});
 const license=fs.readFileSync(path.join(modules,'three/LICENSE'),'utf8');
@@ -69,4 +74,5 @@ let shell=read('index.html')
 for(const name of fs.readdirSync('web-3d').filter(n=>n.endsWith('.jpg'))){
  fs.copyFileSync('web-3d/'+name,out+'/'+name);
 }
-fs.writeFileSync(out+'/index.html',shell);
+fs.writeFileSync(out+(en?'/en.html':'/index.html'),shell);
+}

@@ -88,7 +88,9 @@ class _LibraryState extends State<_Library> {
   }
 
   Future<void> load() async {
-    if (jsonDecode(widget.config)['section'] == 'nha') {
+    final config = jsonDecode(widget.config);
+    final file = config['language'] == 'en' ? 'library_en.html' : 'library.html';
+    if (config['section'] == 'nha') {
       _homeController = controller;
     }
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
@@ -103,18 +105,18 @@ class _LibraryState extends State<_Library> {
         onNavigationRequest: (request) async {
           final uri = Uri.parse(request.url);
           if (uri.scheme == 'tel') await launchUrl(uri);
-          return uri.scheme == 'file' && uri.path.endsWith('/library.html')
+          return uri.scheme == 'file' && uri.path.endsWith('/$file')
               ? NavigationDecision.navigate
               : NavigationDecision.prevent;
         },
         onPageFinished: (url) {
-          if (mounted && Uri.parse(url).path.endsWith('/library.html')) {
+          if (mounted && Uri.parse(url).path.endsWith('/$file')) {
             controller.runJavaScript('window.startLibrary(${widget.config})');
           }
         },
       ),
     );
-    await controller.loadFlutterAsset('assets/models/library.html');
+    await controller.loadFlutterAsset('assets/models/$file');
   }
 
   @override

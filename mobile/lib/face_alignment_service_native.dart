@@ -133,3 +133,6 @@ FaceAlignmentResult _validate(
     roll: roll,
   );
 }
+
+// Native devices retain their existing camera route.
+Future<void> openFaceScan(bool english) => throw UnsupportedError('Web only');

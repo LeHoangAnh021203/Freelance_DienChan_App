@@ -322,29 +322,6 @@ class _FinflowBottomBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   void _openCamera(BuildContext context) {
-    if (kIsWeb && Uri.base.host == 'freelance-dien-chan-app.vercel.app') {
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.camera_alt_outlined, color: Color(0xFF085D52)),
-          title: Text(tr('Đang bảo trì', 'Under maintenance')),
-          content: Text(
-            tr(
-              'Tính năng chụp ảnh đang được hoàn thiện. Bạn vui lòng quay lại sau nhé.',
-              'We’re still working on the camera feature. Please try again later.',
-            ),
-            textAlign: TextAlign.center,
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(tr('Đóng', 'Close')),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -423,6 +400,10 @@ class _FaceCaptureSheet extends StatelessWidget {
   Future<void> _pick(BuildContext sheetContext, ImageSource source) async {
     Navigator.pop(sheetContext);
     try {
+      if (kIsWeb && source == ImageSource.camera) {
+        await openFaceScan(isEnglish);
+        return;
+      }
       _FaceCaptureResult? capture;
       if (source == ImageSource.camera) {
         capture = await Navigator.of(parentContext).push<_FaceCaptureResult>(
@@ -441,7 +422,7 @@ class _FaceCaptureSheet extends StatelessWidget {
             if (!parentContext.mounted) return;
             ScaffoldMessenger.of(
               parentContext,
-            ).showSnackBar(SnackBar(content: Text(alignment.message)));
+            ).showSnackBar(SnackBar(content: Text(alignment.localizedMessage)));
             return;
           }
           capture = _FaceCaptureResult(
@@ -465,10 +446,11 @@ class _FaceCaptureSheet extends StatelessWidget {
     } catch (_) {
       if (!parentContext.mounted) return;
       ScaffoldMessenger.of(parentContext).showSnackBar(
-        const SnackBar(
-          content: Text(
+        SnackBar(
+          content: Text(tr(
             'Không mở được camera/thư viện. Thử chọn ảnh từ thư viện.',
-          ),
+            'Could not open the camera or gallery. Try choosing a photo from your gallery.',
+          )),
         ),
       );
     }
@@ -511,9 +493,9 @@ class _FaceCaptureSheet extends StatelessWidget {
                       ),
                       tileColor: const Color(0xFFF6FAF4),
                       leading: const Icon(Icons.photo_camera_front_rounded),
-                      title: Text(tr('Chụp selfie', 'Take a selfie')),
+                      title: Text(kIsWeb ? tr('Quét khuôn mặt', 'Scan face') : tr('Chụp selfie', 'Take a selfie')),
                       subtitle: Text(
-                        tr(
+                        kIsWeb ? tr('Tự chụp 5 góc • Xem vị trí huyệt ước tính', '5 automatic views • Estimated point positions') : tr(
                           'Dùng camera trước để lấy gương mặt',
                           'Use the front camera for your face',
                         ),
@@ -613,7 +595,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _error = 'Không mở được camera. Hãy cấp quyền camera và thử lại.',
+        () => _error = tr('Không mở được camera. Hãy cấp quyền camera và thử lại.', 'Could not open the camera. Allow camera access and try again.'),
       );
     }
   }
@@ -633,7 +615,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
     if (state == AppLifecycleState.resumed &&
         _controller == null &&
         _capturedBytes == null) {
-      setState(() => _initializing = _initializeCamera());
+      setState(() { _initializing = _initializeCamera(); });
     }
   }
 
@@ -760,7 +742,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
                   return _CameraErrorState(
                     message: _error!,
                     onRetry: () =>
-                        setState(() => _initializing = _initializeCamera()),
+                        setState(() { _initializing = _initializeCamera(); }),
                   );
                 }
                 if (controller == null || !controller.value.isInitialized) {
@@ -2770,6 +2752,10 @@ class _FinflowHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: appLanguage, builder: (context, _) => _home(context));
+  }
+
+  Widget _home(BuildContext context) {
     if (lookupAvailable) {
       return SafeArea(
         bottom: false,
@@ -2779,7 +2765,7 @@ class _FinflowHomeTab extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
-                const Expanded(child: Text('Diện Chẩn', maxLines: 1,
+                Expanded(child: Text(tr('Diện Chẩn', 'Dien Chan'), maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
                 const _LanguageToggle(),
