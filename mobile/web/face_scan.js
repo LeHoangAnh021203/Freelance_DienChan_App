@@ -31,30 +31,34 @@ export function scan(en) {
   #faceScan footer{display:flex;gap:4px;position:absolute;bottom:5px;left:50%;transform:translateX(-50%)}
   #faceScan footer button{min-width:44px;white-space:nowrap;background:#073832df}
   #faceScan video{transform:scaleX(-1)}
-  #faceScan article{position:absolute;inset:0;margin:auto;height:75%;aspect-ratio: .74;max-width:88%;border:2px solid #ffffff80;border-radius:50%;box-shadow:0 0 0 800px #041e1d66}
-  #faceScan progress{width:100%;height:6px;accent-color:#7ce5bf}
+  #faceScan article{position:absolute;inset:0;margin:auto;width:0;height:0;border-radius:50%;box-shadow:0 0 0 100vmax #031d1c85;pointer-events:none}
+  #faceScan progress{position:absolute;clip-path:inset(50%);width:1px;height:1px}
   #faceScan article svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-  #faceScan article ellipse{fill:none;stroke:#66ffcc;stroke-width:5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .12s linear;filter:drop-shadow(0 0 3px #028465)}
-  #faceScan article i{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:0}
-  #faceScan article.holding i{opacity:1;background:#41ffc00d}
-  #faceScan article i:after{content:"";position:absolute;inset:0 0 auto;height:24%;background:linear-gradient(transparent,#55ffcf42);border-bottom:2px solid #aaffea;box-shadow:0 3px 12px #26ffc999;transform:translateY(-100%);transition:transform .12s linear}
-  #faceScan article.holding i:after{transform:translateY(var(--sweep))}
-  #faceScan article span{position:absolute;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;top:calc(50% - 20px);left:calc(50% - 20px);font:bold 28px system-ui;background:#053730e8;color:#aeffe2;border:1px solid #83f9d0}
+  #faceScan article path{fill:none;stroke:#ffffff85;stroke-width:4;stroke-linecap:round}
+  #faceScan article path:last-child{stroke:#74f1c4;stroke-dasharray:100 100;stroke-dashoffset:var(--start,100);transition:stroke-dashoffset .16s ease-out}
+  #faceScan article.holding path:last-child{stroke-dashoffset:var(--target);transition:stroke-dashoffset var(--duration) linear}
+  #faceScan article i{position:absolute;inset:0;border-radius:50%;overflow:hidden;opacity:0;transition:opacity .12s}
+  #faceScan article.holding i{opacity:1}
+  #faceScan article i:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 75%,#59ffce38 99%,#beffeb 100%);transform:translateY(-100%)}
+  #faceScan article.holding i:after{animation:faceSweep var(--duration) linear both}
+  @keyframes faceSweep{to{transform:translateY(0)}}
+  #faceScan output{min-height:2.5em;display:grid;place-items:center}
+  #faceScan article span{box-sizing:border-box;position:absolute;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;top:calc(50% - 20px);left:calc(50% - 20px);font:bold 28px system-ui;background:#053730e8;color:#aeffe2;border:1px solid #83f9d0}
   #faceScan article span:empty{display:none}
-  #faceScan article[data-step="1"] span{left:-14px}
-  #faceScan article[data-step="2"] span{left:calc(100% - 26px)}
-  #faceScan article[data-step="3"] span{top:-14px}
-  #faceScan article[data-step="4"] span{top:calc(100% - 26px)}
+  #faceScan article[data-step="1"] span{left:6px}
+  #faceScan article[data-step="2"] span{left:calc(100% - 46px)}
+  #faceScan article[data-step="3"] span{top:6px}
+  #faceScan article[data-step="4"] span{top:calc(100% - 46px)}
   #faceScan article.done span{color:#053730;background:#7ce5bf;animation:scanMark .24s ease-out}
   @keyframes scanMark{from{transform:scale(.65);opacity:.3}to{transform:scale(1);opacity:1}}
-  @media(prefers-reduced-motion:reduce){#faceScan article i:after{display:none}#faceScan article.done span{animation:none}#faceScan article ellipse{transition:none}}
+  @media(prefers-reduced-motion:reduce){#faceScan article i:after{display:none}#faceScan article.done span{animation:none}#faceScan article path:last-child{transition:none!important;stroke-dashoffset:var(--start,100)!important}}
   #faceScan small{color:#bddbd7}
   #faceScan h2{font-size:21px;margin:0}
   </style><main>
   <header><b>${tr('Quét khuôn mặt','Face scan')}</b><button id="closeScan">${tr('Đóng','Close')} ×</button></header>
   <h2 aria-live="polite"></h2><progress max="5" value="0"></progress>
   <section><video autoplay playsinline muted></video><article aria-hidden="true"><i></i>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="50" cy="50" rx="50" ry="50" pathLength="100" transform="rotate(-90 50 50)"/></svg>
+    <svg><path pathLength="100"/><path pathLength="100"/></svg>
     <span></span></article><canvas hidden></canvas>
   <footer hidden><button aria-label="${tr('Thu nhỏ','Zoom out')}">−</button><button aria-label="${tr('Đặt lại','Reset')}">↺ 1×</button><button aria-label="${tr('Phóng to','Zoom in')}">+</button></footer></section>
   <nav hidden></nav><input hidden maxlength="5" placeholder="${tr('Nhập số huyệt • để trống để xem tất cả','Enter point number • blank for all')}">
@@ -68,19 +72,41 @@ export function scan(en) {
   let stream,timer,atlas,indices,view,current=0;
   // Size the oval against the visible video, including letterboxing.
   const guide=$('article');
+  const holdMs=650;
+  guide.style.setProperty('--duration',holdMs+'ms');
   function feedback(step,hold=0,state='waiting',hint=''){
     const completed=step+hold;
     $('progress').value=completed;
-    guide.className=state;
-    guide.dataset.step=state==='done'?0:step;
-    guide.querySelector('ellipse').style.strokeDashoffset=100-completed*20;
-    guide.style.setProperty('--sweep',(hold*400-100)+'%');
-    guide.querySelector('span').textContent=state==='done'?'✓':hint;
+    // Let the browser animate between detections. Only a confirmed view
+    // fills the last part of its arc, even on a slow camera.
+    if(guide.className!==state || guide.dataset.step!==String(step) || (state==='holding' && hold===0)){
+      const start=100-20*step;
+      guide.style.setProperty('--start',state==='done'?start-20:start);
+      guide.style.setProperty('--target',start-19);
+      if(state==='holding' && guide.className==='holding'){
+        for(const animation of guide.querySelector('i').getAnimations({subtree:true}))animation.cancel();
+        guide.className='waiting';
+        void guide.offsetWidth;
+      }
+      guide.className=state;
+      guide.dataset.step=state==='done'?0:step;
+    }
+    const badge=guide.querySelector('span');
+    const label=state==='done'?'✓':hint;
+    if(badge.textContent!==label)badge.textContent=label;
   }
   function fitGuide(){
     if(!video.videoWidth || !video.videoHeight) return;
     const scale=Math.min(video.clientWidth/video.videoWidth,video.clientHeight/video.videoHeight);
-    $('article').style.height=Math.min(.73*video.videoHeight,.84*video.videoWidth/.74)*scale+'px';
+    // Draw both strokes on the same ellipse in CSS pixels, starting at 12 o’clock.
+    const ry=Math.round(Math.min(.73*video.videoHeight,.84*video.videoWidth/.74)*scale/2);
+    const rx=Math.round(.74*ry);
+    guide.style.width=2*rx+'px';
+    guide.style.height=2*ry+'px';
+    const arc=`A ${rx} ${ry} 0 0 1 ${rx}`;
+    for(const path of guide.querySelectorAll('path')){
+      path.setAttribute('d',`M ${rx} 0 ${arc} ${2*ry} ${arc} 0 Z`);
+    }
   }
   const observer=new ResizeObserver(fitGuide);
   observer.observe(video);
@@ -154,7 +180,10 @@ export function scan(en) {
     function tick(){
       if(!dialog.open)return;
       if(document.hidden||video.currentTime===lastTime){
-        base=null;feedback(frames.length);timer=setTimeout(run,180);return;
+        if(document.hidden||performance.now()-previous>550){
+          base=null;feedback(frames.length);
+        }
+        timer=setTimeout(run,100);return;
       }
       lastTime=video.currentTime;
       if(!video.videoWidth||!video.videoHeight)throw Error('Camera stopped');
@@ -174,7 +203,7 @@ export function scan(en) {
         base=p;since=now;samples=0;
       }
       if(ok)samples++;
-      const hold=ok?Math.min(1,(now-since)/650,samples/4):0;
+      const hold=ok?Math.min(1,(now-since)/holdMs,samples/4):0;
       feedback(step,hold,ok?'holding':'waiting',ok||p.error?'':['','←','→','↑','↓'][step]);
       if(hold===1){
         const photo=document.createElement('canvas');
