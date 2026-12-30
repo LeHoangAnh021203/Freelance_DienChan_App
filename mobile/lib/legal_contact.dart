@@ -116,6 +116,18 @@ class _LegalLinksCard extends StatelessWidget {
                 onTap: () => _showMedicalDisclaimer(context),
               ),
               ListTile(
+                leading: const Icon(Icons.medical_information_outlined),
+                title: Text(tr('Tình trạng sức khỏe', 'Health conditions')),
+                subtitle: Text(
+                  tr(
+                    'Để app nhắc huyệt bạn cần tránh',
+                    'So the app can warn you about points to avoid',
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _openHealthProfile(context),
+              ),
+              ListTile(
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: Text(tr('Chính sách quyền riêng tư', 'Privacy policy')),
                 trailing: const Icon(Icons.open_in_new_rounded, size: 18),

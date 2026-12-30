@@ -17,13 +17,19 @@ import 'app_locale.dart';
 import 'face_alignment_result.dart';
 import 'face_3d_view.dart';
 import 'acupoint_calibration.dart';
+import 'web_acupoints.dart';
 import 'bqc_grid_reference.dart';
 import 'bqc_digitized.dart';
+import 'dien_chan_safety.dart';
 import 'face_alignment_service.dart';
 
+import 'lookup_native.dart' if (dart.library.js_interop) 'lookup_web.dart';
+
+part 'library_3d.dart';
 part 'auth_pages.dart';
 part 'auth_session.dart';
 part 'community_chat.dart';
+part 'guided_session.dart';
 part 'legal_contact.dart';
 part 'my_data_pages.dart';
 part 'profile_settings.dart';
@@ -101,6 +107,7 @@ class _AuthGateState extends State<_AuthGate> {
         const Duration(seconds: 5),
       );
       _profileSettings.loadLocal(preferences);
+      _loadHealthProfile(preferences);
       await loadAppLanguage();
       await _restoreSession().timeout(const Duration(seconds: 12));
     } catch (error, stack) {
@@ -109,10 +116,27 @@ class _AuthGateState extends State<_AuthGate> {
       if (mounted) {
         setState(() => _loading = false);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) unawaited(_showMedicalDisclaimerIfNeeded(context));
+          if (mounted) unawaited(_showFirstLaunchPrompts());
         });
       }
     }
+  }
+
+  Future<void> _showFirstLaunchPrompts() async {
+    await _showMedicalDisclaimerIfNeeded(context);
+    if (!mounted) return;
+    final preferences = await SharedPreferences.getInstance();
+    const key = 'health_prompt_seen_v1';
+    if (!mounted ||
+        preferences.get(key) == true ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (healthProfile.value == null) {
+      await _promptHealthProfile(context);
+    }
+    // Closing the prompt is not a declaration of good health.
+    await preferences.setBool(key, true);
   }
 
   @override
@@ -238,14 +262,33 @@ class _DemoShellState extends State<DemoShell> {
                     ? const Color(0xFF151D1A)
                     : Colors.white,
               ),
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: pages[safeTab],
-        ),
+        body: isFinflow && kIsWeb
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Keep the WebGL surface mounted without accepting background taps.
+                  TickerMode(
+                    enabled: safeTab == 0,
+                    child: ExcludeSemantics(
+                      excluding: safeTab != 0,
+                      child: IgnorePointer(ignoring: safeTab != 0, child: pages.first),
+                    ),
+                  ),
+                  if (safeTab != 0)
+                    ColoredBox(color: preset.background, child: pages[safeTab]),
+                ],
+              )
+            : pages[safeTab],
         bottomNavigationBar: isFinflow
             ? _FinflowBottomBar(
                 selectedIndex: safeTab,
-                onTap: (value) => setState(() => tab = value),
+                onTap: (value) {
+                  if (value == 0 && tab == 0) {
+                    returnToFeatureHome();
+                  } else if (tab != value) {
+                    setState(() => tab = value);
+                  }
+                },
               )
             : isNestfind
             ? _NestBottomBar(
@@ -357,6 +400,10 @@ class _FaceCaptureSheet extends StatelessWidget {
   Future<void> _pick(BuildContext sheetContext, ImageSource source) async {
     Navigator.pop(sheetContext);
     try {
+      if (kIsWeb && source == ImageSource.camera) {
+        await openFaceScan(isEnglish);
+        return;
+      }
       _FaceCaptureResult? capture;
       if (source == ImageSource.camera) {
         capture = await Navigator.of(parentContext).push<_FaceCaptureResult>(
@@ -375,7 +422,7 @@ class _FaceCaptureSheet extends StatelessWidget {
             if (!parentContext.mounted) return;
             ScaffoldMessenger.of(
               parentContext,
-            ).showSnackBar(SnackBar(content: Text(alignment.message)));
+            ).showSnackBar(SnackBar(content: Text(alignment.localizedMessage)));
             return;
           }
           capture = _FaceCaptureResult(
@@ -399,10 +446,11 @@ class _FaceCaptureSheet extends StatelessWidget {
     } catch (_) {
       if (!parentContext.mounted) return;
       ScaffoldMessenger.of(parentContext).showSnackBar(
-        const SnackBar(
-          content: Text(
+        SnackBar(
+          content: Text(tr(
             'Không mở được camera/thư viện. Thử chọn ảnh từ thư viện.',
-          ),
+            'Could not open the camera or gallery. Try choosing a photo from your gallery.',
+          )),
         ),
       );
     }
@@ -445,9 +493,9 @@ class _FaceCaptureSheet extends StatelessWidget {
                       ),
                       tileColor: const Color(0xFFF6FAF4),
                       leading: const Icon(Icons.photo_camera_front_rounded),
-                      title: Text(tr('Chụp selfie', 'Take a selfie')),
+                      title: Text(kIsWeb ? tr('Quét khuôn mặt', 'Scan face') : tr('Chụp selfie', 'Take a selfie')),
                       subtitle: Text(
-                        tr(
+                        kIsWeb ? tr('Tự chụp 5 góc • Xem vị trí huyệt ước tính', '5 automatic views • Estimated point positions') : tr(
                           'Dùng camera trước để lấy gương mặt',
                           'Use the front camera for your face',
                         ),
@@ -547,7 +595,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _error = 'Không mở được camera. Hãy cấp quyền camera và thử lại.',
+        () => _error = tr('Không mở được camera. Hãy cấp quyền camera và thử lại.', 'Could not open the camera. Allow camera access and try again.'),
       );
     }
   }
@@ -567,7 +615,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
     if (state == AppLifecycleState.resumed &&
         _controller == null &&
         _capturedBytes == null) {
-      setState(() => _initializing = _initializeCamera());
+      setState(() { _initializing = _initializeCamera(); });
     }
   }
 
@@ -694,7 +742,7 @@ class _FaceCameraPageState extends State<_FaceCameraPage>
                   return _CameraErrorState(
                     message: _error!,
                     onRetry: () =>
-                        setState(() => _initializing = _initializeCamera()),
+                        setState(() { _initializing = _initializeCamera(); }),
                   );
                 }
                 if (controller == null || !controller.value.isInitialized) {
@@ -2704,6 +2752,44 @@ class _FinflowHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: appLanguage, builder: (context, _) => _home(context));
+  }
+
+  Widget _home(BuildContext context) {
+    if (lookupAvailable) {
+      return SafeArea(
+        bottom: false,
+        child: Column(children: [
+          ColoredBox(
+            color: const Color(0xFF073F3B),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                Expanded(child: Text(tr('Diện Chẩn', 'Dien Chan'), maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
+                const _LanguageToggle(),
+                IconButton(
+                  icon: const Icon(Icons.monitor_heart_outlined, color: Colors.white),
+                  tooltip: tr('Tình trạng sức khỏe', 'Health conditions'),
+                  onPressed: () => _openHealthProfile(context),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: notificationUnreadCount,
+                  builder: (context, count, _) => IconButton(
+                    tooltip: tr('Thông báo', 'Notifications'),
+                    onPressed: () => _openNotifications(context),
+                    icon: Badge.count(count: count, isLabelVisible: count > 0,
+                      child: const Icon(Icons.notifications_none, color: Colors.white)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          Expanded(child: _FeatureViewer(section: 'nha')),
+        ]),
+      );
+    }
     return ListView(
       key: const ValueKey('finflow-home'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -3863,23 +3949,6 @@ const dienChanModules = [
 class _LegacyEntryPanel extends StatelessWidget {
   const _LegacyEntryPanel();
 
-  void _openLookup(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFFFFF5EB),
-          body: SafeArea(
-            child: LookupTab(
-              preset: finflowPreset,
-              onBackHome: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -3910,7 +3979,7 @@ class _LegacyEntryPanel extends StatelessWidget {
                 ),
                 icon: Icons.manage_search_rounded,
                 colors: const [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
-                onTap: () => _openLookup(context),
+                onTap: () => _openFeature(context, 'dspd', search: true),
               ),
               const SizedBox(height: 8),
               _LegacyModuleTile(module: dienChanModules[0]),
@@ -3918,6 +3987,14 @@ class _LegacyEntryPanel extends StatelessWidget {
               _LegacyModuleTile(module: dienChanModules[2]),
               const SizedBox(height: 8),
               _LegacyModuleTile(module: dienChanModules[1]),
+              const SizedBox(height: 8),
+              _LegacyActionTile(
+                title: tr('Dưỡng sinh', 'Daily exercises'),
+                subtitle: tr('Xoa mặt và bài tập theo vùng', 'Face massage and guided exercises'),
+                icon: Icons.self_improvement_rounded,
+                colors: const [Color(0xFF075951), Color(0xFF098779)],
+                onTap: () => _openFeature(context, 'dsinh'),
+              ),
             ],
           );
         },
@@ -4023,17 +4100,18 @@ class _LegacyModulePage extends StatelessWidget {
     Widget body;
     switch (module.titleVi) {
       case 'Huyệt':
+        if (!startWithAllPoints || userFacePhotoBytes.value == null) {
+          return _FeaturePage('tracuu', code: initialCode);
+        }
         body = _AcupointLookupPageBody(
           startWithAllPoints: startWithAllPoints,
           initialCode: initialCode,
         );
         break;
       case 'Phác Đồ':
-        body = const _ProtocolListPageBody();
-        break;
+        return const _FeaturePage('dspd');
       case 'Đồ Hình':
-        body = const _ReflexMapListPageBody();
-        break;
+        return const _FeaturePage('dsdh');
       case 'Dụng Cụ':
         body = const _ToolCatalogPageBody();
         break;
@@ -4116,6 +4194,7 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
       _showPoints = true;
       _highlightPulse.repeat();
     } else if (widget.startWithAllPoints || userFacePhotoBytes.value != null) {
+      if (userFacePhotoBytes.value != null) _show3D = false;
       _showPoints = true;
       _showAllLabeled = true;
       _showLabels = false;
@@ -4125,6 +4204,10 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
 
   void _selectCode(String? code, {bool showAll = false}) {
     setState(() {
+      if (code != null && webLocations.containsKey(code) &&
+          bqcFrontPositions(code).isEmpty && bqcSidePositions(code).isEmpty) {
+        _show3D = true;
+      }
       _selectedCode = code;
       _query = code ?? '';
       _showPoints = true;
@@ -4263,7 +4346,7 @@ class _AcupointLookupPageBodyState extends State<_AcupointLookupPageBody>
                               '7',
                               '8',
                               '9',
-                              ',',
+                              if (buffer == '22') 'B' else if (buffer == '63') 'M' else ',',
                               '0',
                               '⌫',
                             ])
@@ -4812,13 +4895,17 @@ class _Acupoint {
 
 /// Danh mục huyệt dùng chung cho Tra Huyệt + chi tiết bệnh.
 final _dienChanAcupointCatalog = () {
-  final entries = bqcGridReferences.entries.toList()
-    ..sort((a, b) => int.parse(a.key).compareTo(int.parse(b.key)));
+  int number(String code) => int.parse(code.replaceAll(RegExp('[^0-9]'), ''));
+  final entries = {...webLocations.keys, ...bqcGridReferences.keys}.toList()
+    ..sort((a, b) {
+      final order = number(a).compareTo(number(b));
+      return order == 0 ? a.compareTo(b) : order;
+    });
   return [
     for (var i = 0; i < entries.length; i++)
       _Acupoint(
-        entries[i].key,
-        bqcFrontPositions(entries[i].key).firstOrNull ?? const Offset(0.5, 0.5),
+        entries[i],
+        bqcFrontPositions(entries[i]).firstOrNull ?? const Offset(0.5, 0.5),
         i.isEven ? _PointTone.red : _PointTone.blue,
       ),
   ];
@@ -4879,7 +4966,9 @@ List<FacePoint> _faceMarkersFor(Iterable<_Acupoint> points) {
                 ? const Color(0xFFE53935)
                 : const Color(0xFF5DA9C4),
             projection: projection,
-          ),
+          )
+      else if (webLocations.containsKey(p.code))
+        FacePoint(p.code, Offset.zero, Colors.red),
   ];
 }
 
@@ -4945,7 +5034,11 @@ class _AcupointFocusBanner extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.my_location_rounded, color: Color(0xFFE53935)),
+            if (lookupAvailable && webLocations.containsKey(point.code))
+              TextButton(
+                onPressed: () => _openFeature(context, 'tracuu', code: point.code),
+                child: Text(tr('Công dụng', 'Details')),
+              ),
           ],
         ),
       ),
@@ -5358,74 +5451,15 @@ class _ProtocolListPageBody extends StatefulWidget {
 }
 
 class _ProtocolListPageBodyState extends State<_ProtocolListPageBody> {
-  /// Filter keys stay Vietnamese so selection survives language changes.
-  String _filter = 'Tất cả';
-  static const _protocols = [
-    (
-      titleVi: 'Bồi bổ, thông khí huyết',
-      titleEn: 'Nourish and circulate qi-blood',
-      levelVi: 'Cơ bản',
-      levelEn: 'Basic',
-      count: 8,
-    ),
-    (
-      titleVi: 'Bộ bổ âm huyết',
-      titleEn: 'Nourish yin-blood set',
-      levelVi: 'Cơ bản',
-      levelEn: 'Basic',
-      count: 6,
-    ),
-    (
-      titleVi: 'Bộ giáng khí',
-      titleEn: 'Descending qi set',
-      levelVi: 'Nâng Cao',
-      levelEn: 'Advanced',
-      count: 7,
-    ),
-    (
-      titleVi: 'Bộ thăng khí',
-      titleEn: 'Ascending qi set',
-      levelVi: 'Nâng Cao',
-      levelEn: 'Advanced',
-      count: 9,
-    ),
-    (
-      titleVi: 'Bộ điều hòa',
-      titleEn: 'Harmonizing set',
-      levelVi: 'Cơ bản',
-      levelEn: 'Basic',
-      count: 5,
-    ),
-    (
-      titleVi: 'Chống mệt',
-      titleEn: 'Anti-fatigue',
-      levelVi: 'Cơ bản',
-      levelEn: 'Basic',
-      count: 4,
-    ),
-    (
-      titleVi: 'Chống co cơ',
-      titleEn: 'Anti-spasm',
-      levelVi: 'Nâng Cao',
-      levelEn: 'Advanced',
-      count: 6,
-    ),
-    (
-      titleVi: 'Cấp cứu ngất xỉu',
-      titleEn: 'Fainting first aid',
-      levelVi: 'Nâng Cao',
-      levelEn: 'Advanced',
-      count: 3,
-    ),
-  ];
+  String? _categoryId;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppLanguage>(
       valueListenable: appLanguage,
       builder: (context, language, _) {
-        final visible = _protocols
-            .where((p) => _filter == 'Tất cả' || p.levelVi == _filter)
+        final visible = selfCareProtocols
+            .where((p) => _categoryId == null || p.categoryId == _categoryId)
             .toList();
 
         return ListView(
@@ -5433,92 +5467,50 @@ class _ProtocolListPageBodyState extends State<_ProtocolListPageBody> {
           children: [
             _LegacyHeaderCard(
               title: tr('Phác Đồ', 'Protocols'),
-              subtitle: tr('Phác đồ điều trị bệnh', 'Treatment protocols'),
+              subtitle: tr(
+                'Tự chăm sóc các chứng thường gặp',
+                'Self-care for common complaints',
+              ),
               icon: Icons.assignment_turned_in_outlined,
               colors: const [Color(0xFFB44A3C), Color(0xFFD77862)],
             ),
             const SizedBox(height: 10),
+            const _EmergencyCard(),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               children: [
-                ('Tất cả', tr('Tất cả', 'All')),
-                ('Cơ bản', tr('Cơ bản', 'Basic')),
-                ('Nâng Cao', tr('Nâng Cao', 'Advanced')),
-              ].map((filter) {
-                return ChoiceChip(
-                  label: Text(filter.$2),
-                  selected: _filter == filter.$1,
-                  onSelected: (_) => setState(() => _filter = filter.$1),
-                );
-              }).toList(),
+                ChoiceChip(
+                  label: Text(tr('Tất cả', 'All')),
+                  selected: _categoryId == null,
+                  onSelected: (_) => setState(() => _categoryId = null),
+                ),
+                for (final category in _visibleCategories)
+                  ChoiceChip(
+                    label: Text(category.title),
+                    selected: _categoryId == category.id,
+                    onSelected: (_) =>
+                        setState(() => _categoryId = category.id),
+                  ),
+              ],
             ),
             const SizedBox(height: 10),
-            ...visible.map(
-              (p) => _LegacyInfoTile(
-                title: tr(p.titleVi, p.titleEn),
-                subtitle:
-                    '${tr(p.levelVi, p.levelEn)} · ${tr('${p.count} huyệt', '${p.count} points')}',
+            for (final protocol in visible)
+              _LegacyInfoTile(
+                title: protocol.title,
+                subtitle: tr(
+                  '${protocol.points.length} huyệt · khoảng ${protocol.minutes} phút',
+                  '${protocol.points.length} points · about ${protocol.minutes} min',
+                ),
                 trailing: tr('Chi tiết', 'Details'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        _ProtocolDetailPage(title: tr(p.titleVi, p.titleEn)),
+                    builder: (_) => _DiseaseDetailPage(disease: protocol),
                   ),
                 ),
               ),
-            ),
           ],
-        );
-      },
-    );
-  }
-}
-
-class _ProtocolDetailPage extends StatelessWidget {
-  const _ProtocolDetailPage({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    const codes = ['26', '124', '19', '61'];
-    return ValueListenableBuilder<AppLanguage>(
-      valueListenable: appLanguage,
-      builder: (context, language, _) {
-        return Scaffold(
-          backgroundColor: const Color(0xFFF6FAF4),
-          appBar: AppBar(title: Text(title)),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const _SafetyNoteCard(),
-              const SizedBox(height: 12),
-              ...codes.asMap().entries.map((entry) {
-                final code = entry.value;
-                return _LegacyInfoTile(
-                  title: tr(
-                    'Bước ${entry.key + 1}: Huyệt $code',
-                    'Step ${entry.key + 1}: Point $code',
-                  ),
-                  subtitle: tr(
-                    '${acupointLocationLabel(code)} · day ấn 30–60 giây',
-                    '${acupointLocationLabel(code)} · press 30–60 seconds',
-                  ),
-                  trailing: tr('Xem huyệt', 'View point'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => _LegacyModulePage(
-                        module: dienChanModules.first,
-                        initialCode: code,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
         );
       },
     );
@@ -5671,8 +5663,8 @@ class _ReflexMapListPageBody extends StatelessWidget {
       builder: (context, language, _) {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-          children: _maps
-              .map(
+          children: [
+            ..._maps.map(
                 (map) => GestureDetector(
                   onTap: () => Navigator.push(
                     context,
@@ -5726,8 +5718,8 @@ class _ReflexMapListPageBody extends StatelessWidget {
                     ),
                   ),
                 ),
-              )
-              .toList(),
+              ),
+          ],
         );
       },
     );
@@ -6338,34 +6330,6 @@ class _LegacyInfoTile extends StatelessWidget {
   }
 }
 
-class _SafetyNoteCard extends StatelessWidget {
-  const _SafetyNoteCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF6E3),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFD58A)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: Color(0xFFC27A00)),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Nếu triệu chứng dữ dội hoặc kéo dài, cần liên hệ chuyên môn y tế.',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FinflowLookupTab extends StatefulWidget {
   const _FinflowLookupTab({required this.preset, this.onBackHome});
 
@@ -6422,8 +6386,8 @@ class _FinflowLookupTabState extends State<_FinflowLookupTab> {
   @override
   Widget build(BuildContext context) {
     final diseases = _selectedCategoryId == null
-        ? _dienChanDiseases
-        : _dienChanDiseases
+        ? selfCareProtocols
+        : selfCareProtocols
               .where((d) => d.categoryId == _selectedCategoryId)
               .toList();
 
@@ -6557,10 +6521,10 @@ class _FinflowLookupTabState extends State<_FinflowLookupTab> {
                 height: 96,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: _dienChanCategories.length,
+                  itemCount: _visibleCategories.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
-                    final category = _dienChanCategories[index];
+                    final category = _visibleCategories[index];
                     final selected = _selectedCategoryId == category.id;
                     return InkWell(
                       borderRadius: BorderRadius.circular(16),
@@ -6689,7 +6653,6 @@ class _DiseaseCategory {
     required this.id,
     required this.titleVi,
     required this.titleEn,
-    required this.count,
     required this.icon,
     required this.colors,
   });
@@ -6697,50 +6660,11 @@ class _DiseaseCategory {
   final String id;
   final String titleVi;
   final String titleEn;
-  final int count;
   final IconData icon;
   final List<Color> colors;
 
   String get title => tr(titleVi, titleEn);
-}
-
-class _DiseasePointDetail {
-  const _DiseasePointDetail({
-    required this.code,
-    required this.contraindication,
-    required this.effects,
-  });
-
-  final String code;
-  final String contraindication;
-  final List<String> effects;
-}
-
-class _DiseaseProtocol {
-  const _DiseaseProtocol({
-    required this.titleVi,
-    required this.titleEn,
-    required this.categoryId,
-    required this.points,
-    required this.minutes,
-    required this.details,
-  });
-
-  final String titleVi;
-  final String titleEn;
-  final String categoryId;
-  final List<String> points;
-  final int minutes;
-  final List<_DiseasePointDetail> details;
-
-  String get title => tr(titleVi, titleEn);
-
-  String get categoryLabel {
-    for (final category in _dienChanCategories) {
-      if (category.id == categoryId) return category.title;
-    }
-    return categoryId;
-  }
+  int get count => selfCareProtocols.where((p) => p.categoryId == id).length;
 }
 
 const _dienChanCategories = [
@@ -6748,7 +6672,6 @@ const _dienChanCategories = [
     id: 'tong-quat',
     titleVi: 'Tổng quát',
     titleEn: 'General',
-    count: 6,
     icon: Icons.person_outline_rounded,
     colors: [Color(0xFFC45C26), Color(0xFFE08A4F)],
   ),
@@ -6756,7 +6679,6 @@ const _dienChanCategories = [
     id: 'co-xuong-khop',
     titleVi: 'Hệ cơ xương khớp',
     titleEn: 'Musculoskeletal',
-    count: 4,
     icon: Icons.accessibility_new_rounded,
     colors: [Color(0xFFB5483D), Color(0xFFD9766A)],
   ),
@@ -6764,15 +6686,13 @@ const _dienChanCategories = [
     id: 'da',
     titleVi: 'Hệ da',
     titleEn: 'Skin',
-    count: 3,
     icon: Icons.spa_outlined,
     colors: [Color(0xFFD17A45), Color(0xFFE8A56B)],
   ),
   _DiseaseCategory(
     id: 'tmh',
-    titleVi: 'Tai mũi họng',
-    titleEn: 'ENT',
-    count: 4,
+    titleVi: 'Tai mũi họng, răng',
+    titleEn: 'ENT and teeth',
     icon: Icons.hearing_rounded,
     colors: [Color(0xFFC4782A), Color(0xFFE0A04A)],
   ),
@@ -6780,7 +6700,6 @@ const _dienChanCategories = [
     id: 'ho-hap',
     titleVi: 'Hệ hô hấp',
     titleEn: 'Respiratory',
-    count: 3,
     icon: Icons.air_rounded,
     colors: [Color(0xFFB85F2E), Color(0xFFD98B55)],
   ),
@@ -6788,7 +6707,6 @@ const _dienChanCategories = [
     id: 'nhan-khoa',
     titleVi: 'Nhãn khoa',
     titleEn: 'Eye care',
-    count: 3,
     icon: Icons.visibility_outlined,
     colors: [Color(0xFFC9A227), Color(0xFFE0C05A)],
   ),
@@ -6796,7 +6714,6 @@ const _dienChanCategories = [
     id: 'tieu-hoa',
     titleVi: 'Hệ tiêu hóa',
     titleEn: 'Digestive',
-    count: 4,
     icon: Icons.restaurant_rounded,
     colors: [Color(0xFFA86B2D), Color(0xFFC9944F)],
   ),
@@ -6804,7 +6721,6 @@ const _dienChanCategories = [
     id: 'than-kinh',
     titleVi: 'Hệ thần kinh',
     titleEn: 'Nervous system',
-    count: 5,
     icon: Icons.psychology_alt_outlined,
     colors: [Color(0xFFA34B2E), Color(0xFFC7734F)],
   ),
@@ -6812,7 +6728,6 @@ const _dienChanCategories = [
     id: 'man-tinh',
     titleVi: 'Bệnh mãn tính',
     titleEn: 'Chronic conditions',
-    count: 3,
     icon: Icons.monitor_heart_outlined,
     colors: [Color(0xFF8B5A2B), Color(0xFFB07A45)],
   ),
@@ -6820,7 +6735,6 @@ const _dienChanCategories = [
     id: 'tim-mach',
     titleVi: 'Hệ tim mạch',
     titleEn: 'Cardiovascular',
-    count: 3,
     icon: Icons.favorite_outline_rounded,
     colors: [Color(0xFFC43D3D), Color(0xFFE06A5A)],
   ),
@@ -6828,401 +6742,21 @@ const _dienChanCategories = [
     id: 'tiet-nieu',
     titleVi: 'Hệ tiết niệu sinh dục',
     titleEn: 'Urogenital',
-    count: 3,
     icon: Icons.water_drop_outlined,
     colors: [Color(0xFFB06A3C), Color(0xFFD0925F)],
   ),
 ];
 
-const _dienChanDiseases = [
-  _DiseaseProtocol(
-    titleVi: 'Giải phóng ứ trệ',
-    titleEn: 'Release stagnation',
-    categoryId: 'tong-quat',
-    points: ['19', '14', '275', '61', '39', '26', '312', '184', '85', '87'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '19',
-        contraindication: 'Huyết áp không ổn định, tránh day mạnh',
-        effects: ['Điều khí', 'Giảm ứ trệ', 'Hỗ trợ lưu thông'],
-      ),
-      _DiseasePointDetail(
-        code: '26',
-        contraindication: 'Người huyết áp thấp nên day nhẹ',
-        effects: ['An thần', 'Hạ áp nhẹ', 'Giảm căng thẳng'],
-      ),
-      _DiseasePointDetail(
-        code: '61',
-        contraindication: 'Vùng da viêm nhiễm tại chỗ',
-        effects: ['Giảm đau', 'Thông kinh lạc', 'Hỗ trợ phục hồi'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Mệt mỏi toàn thân',
-    titleEn: 'Whole-body fatigue',
-    categoryId: 'tong-quat',
-    points: ['0', '22', '62', '1', '37', '50', '19'],
-    minutes: 10,
-    details: [
-      _DiseasePointDetail(
-        code: '0',
-        contraindication: 'Không day khi sốt cao',
-        effects: ['Tăng lực', 'Cân bằng chung', 'Hỗ trợ phục hồi'],
-      ),
-      _DiseasePointDetail(
-        code: '37',
-        contraindication: 'Tránh nếu vùng má bị tổn thương',
-        effects: ['Bổ khí huyết', 'Giảm mệt', 'Ổn định tinh thần'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Đau cổ vai gáy',
-    titleEn: 'Neck and shoulder pain',
-    categoryId: 'co-xuong-khop',
-    points: ['41', '87', '85', '60', '34', '61', '14', '16'],
-    minutes: 9,
-    details: [
-      _DiseasePointDetail(
-        code: '41',
-        contraindication: 'Không day khi có chấn thương cấp',
-        effects: ['Giảm đau', 'Nới cơ', 'Thông vùng cổ gáy'],
-      ),
-      _DiseasePointDetail(
-        code: '85',
-        contraindication: 'Da bị kích ứng tại điểm',
-        effects: ['Giảm cứng cơ', 'Hỗ trợ vận động'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Đau khớp gối',
-    titleEn: 'Knee joint pain',
-    categoryId: 'co-xuong-khop',
-    points: ['50', '38', '156', '37', '39', '0', '61'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '50',
-        contraindication: 'Viêm khớp cấp có sưng nóng đỏ',
-        effects: ['Giảm đau khớp', 'Hỗ trợ lưu thông'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Mụn viêm',
-    titleEn: 'Inflammatory acne',
-    categoryId: 'da',
-    points: ['127', '85', '29', '38', '41', '50'],
-    minutes: 7,
-    details: [
-      _DiseasePointDetail(
-        code: '127',
-        contraindication: 'Không day trực tiếp lên nốt mụn đang mưng',
-        effects: ['Kháng viêm', 'Giải độc nhẹ', 'Làm sạch'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Nám da',
-    titleEn: 'Melasma',
-    categoryId: 'da',
-    points: ['19', '37', '50', '14', '0', '26'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '19',
-        contraindication: 'Da nhạy cảm, day rất nhẹ',
-        effects: ['Hỗ trợ sắc da', 'Điều hòa khí huyết mặt'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Viêm xoang',
-    titleEn: 'Sinusitis',
-    categoryId: 'tmh',
-    points: ['209', '491', '467', '61', '38', '17'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '61',
-        contraindication: 'Chảy máu mũi đang diễn tiến',
-        effects: ['Thông xoang', 'Giảm nghẹt', 'Hỗ trợ hô hấp'],
-      ),
-      _DiseasePointDetail(
-        code: '17',
-        contraindication: 'Nhiễm trùng cấp vùng mũi họng',
-        effects: ['Kháng viêm', 'Giảm đau xoang'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Ù tai cấp tính',
-    titleEn: 'Acute tinnitus',
-    categoryId: 'tmh',
-    points: ['3', '61', '103', '124', '34', '16', '0'],
-    minutes: 7,
-    details: [
-      _DiseasePointDetail(
-        code: '3',
-        contraindication: 'Chóng mặt nặng cần đi khám',
-        effects: ['Giảm ù tai', 'Ổn định thăng bằng'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Ho kéo dài',
-    titleEn: 'Persistent cough',
-    categoryId: 'ho-hap',
-    points: ['37', '38', '41', '17', '50', '19'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '38',
-        contraindication: 'Ho ra máu hoặc khó thở nặng',
-        effects: ['Giảm ho', 'Tan đàm', 'Hỗ trợ phổi'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Viêm họng',
-    titleEn: 'Sore throat',
-    categoryId: 'ho-hap',
-    points: ['17', '61', '37', '127', '85'],
-    minutes: 6,
-    details: [
-      _DiseasePointDetail(
-        code: '17',
-        contraindication: 'Sốt cao trên 39°C',
-        effects: ['Kháng viêm', 'Giảm đau họng'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Mỏi mắt',
-    titleEn: 'Eye strain',
-    categoryId: 'nhan-khoa',
-    points: ['1', '61', '3', '26', '14', '16'],
-    minutes: 6,
-    details: [
-      _DiseasePointDetail(
-        code: '1',
-        contraindication: 'Viêm kết mạc cấp',
-        effects: ['Giảm mỏi mắt', 'Làm dịu thị lực'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Đau đầu do mắt',
-    titleEn: 'Eye-related headache',
-    categoryId: 'nhan-khoa',
-    points: ['124', '34', '3', '61', '26'],
-    minutes: 7,
-    details: [
-      _DiseasePointDetail(
-        code: '124',
-        contraindication: 'Đau đầu dữ dội đột ngột cần cấp cứu',
-        effects: ['Giảm đau đầu', 'An thần nhẹ'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Đầy bụng khó tiêu',
-    titleEn: 'Bloating / indigestion',
-    categoryId: 'tieu-hoa',
-    points: ['41', '50', '19', '39', '37'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '41',
-        contraindication: 'Đau bụng dữ kèm nôn ói',
-        effects: ['Hỗ trợ tiêu hóa', 'Giảm đầy hơi'],
-      ),
-      _DiseasePointDetail(
-        code: '50',
-        contraindication: 'Loét dạ dày đang chảy máu',
-        effects: ['Điều vị', 'Ổn định tiêu hóa'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Rối loạn tiêu hóa',
-    titleEn: 'Digestive disorder',
-    categoryId: 'tieu-hoa',
-    points: ['37', '39', '50', '19', '0', '14'],
-    minutes: 9,
-    details: [
-      _DiseasePointDetail(
-        code: '37',
-        contraindication: 'Tiêu chảy cấp mất nước',
-        effects: ['Điều hòa ruột', 'Giảm khó chịu'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Stress',
-    titleEn: 'Stress',
-    categoryId: 'than-kinh',
-    points: ['17', '6', '19', '180', '26', '124'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '17',
-        contraindication: 'Nhiễm trùng hoặc khối u ở dạ dày',
-        effects: ['Kháng viêm', 'Chống dị ứng', 'Cầm máu', 'Tan đàm'],
-      ),
-      _DiseasePointDetail(
-        code: '6',
-        contraindication: 'Day nhẹ nếu da nhạy cảm',
-        effects: ['An thần', 'Giảm căng thẳng'],
-      ),
-      _DiseasePointDetail(
-        code: '19',
-        contraindication: 'Kiểm tra chống chỉ định trước khi day',
-        effects: ['Điều khí', 'Ổn định thần kinh'],
-      ),
-      _DiseasePointDetail(
-        code: '180',
-        contraindication: 'Không thay thế điều trị tâm lý chuyên khoa',
-        effects: ['Thư giãn', 'Hỗ trợ giấc ngủ'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Mất ngủ',
-    titleEn: 'Insomnia',
-    categoryId: 'than-kinh',
-    points: ['124', '34', '267', '217', '51', '26', '16'],
-    minutes: 10,
-    details: [
-      _DiseasePointDetail(
-        code: '124',
-        contraindication: 'Không dùng thay thuốc khi mất ngủ bệnh lý nặng',
-        effects: ['An thần', 'Hỗ trợ vào giấc'],
-      ),
-      _DiseasePointDetail(
-        code: '34',
-        contraindication: 'Day nhẹ trước khi ngủ',
-        effects: ['Giảm kích thích', 'Ổn định thần kinh'],
-      ),
-      _DiseasePointDetail(
-        code: '51',
-        contraindication: 'Người huyết áp thấp nên theo dõi',
-        effects: ['Hạ nhiệt nhẹ', 'Thư giãn'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Suy nhược thần kinh',
-    titleEn: 'Nervous exhaustion',
-    categoryId: 'than-kinh',
-    points: ['127', '37', '1', '50', '73', '106', '103'],
-    minutes: 12,
-    details: [
-      _DiseasePointDetail(
-        code: '127',
-        contraindication: 'Huyết áp cao: dùng huyệt hạ áp trước',
-        effects: ['Bổ thần kinh', 'Giảm mệt trí óc'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Tiểu đường hỗ trợ',
-    titleEn: 'Diabetes support',
-    categoryId: 'man-tinh',
-    points: ['19', '37', '50', '0', '26', '61'],
-    minutes: 10,
-    details: [
-      _DiseasePointDetail(
-        code: '19',
-        contraindication: 'Không thay thế thuốc và chế độ điều trị của bác sĩ',
-        effects: ['Hỗ trợ điều hòa', 'Giảm mệt'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Gout hỗ trợ',
-    titleEn: 'Gout support',
-    categoryId: 'man-tinh',
-    points: ['41', '85', '50', '38', '61', '0'],
-    minutes: 9,
-    details: [
-      _DiseasePointDetail(
-        code: '41',
-        contraindication: 'Cơn gout cấp sưng nóng đỏ: hạn chế day mạnh',
-        effects: ['Giảm đau', 'Hỗ trợ lưu thông'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Cao huyết áp',
-    titleEn: 'Hypertension',
-    categoryId: 'tim-mach',
-    points: ['26', '51', '156', '55', '14', '16', '8'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '26',
-        contraindication: 'Theo dõi huyết áp; cấp cứu nếu quá cao',
-        effects: ['Hỗ trợ hạ áp', 'An thần'],
-      ),
-      _DiseasePointDetail(
-        code: '51',
-        contraindication: 'Không bỏ thuốc huyết áp đang dùng',
-        effects: ['Ổn định mạch', 'Giảm căng'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Hồi hộp đánh trống ngực',
-    titleEn: 'Palpitations',
-    categoryId: 'tim-mach',
-    points: ['8', '60', '37', '39', '26', '124'],
-    minutes: 7,
-    details: [
-      _DiseasePointDetail(
-        code: '8',
-        contraindication: 'Đau ngực lan tay trái cần khám ngay',
-        effects: ['An thần', 'Ổn định nhịp'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Tiểu đêm nhiều lần',
-    titleEn: 'Frequent nocturia',
-    categoryId: 'tiet-nieu',
-    points: ['26', '61', '3', '51', '17', '0'],
-    minutes: 8,
-    details: [
-      _DiseasePointDetail(
-        code: '26',
-        contraindication: 'Nhiễm khuẩn tiết niệu cấp cần điều trị y khoa',
-        effects: ['Hỗ trợ thận', 'Giảm tiểu đêm'],
-      ),
-    ],
-  ),
-  _DiseaseProtocol(
-    titleVi: 'Đau bụng kinh',
-    titleEn: 'Menstrual cramps',
-    categoryId: 'tiet-nieu',
-    points: ['19', '37', '50', '39', '0', '14'],
-    minutes: 9,
-    details: [
-      _DiseasePointDetail(
-        code: '19',
-        contraindication: 'Đau bất thường ngoài chu kỳ cần khám',
-        effects: ['Giảm đau', 'Điều hòa khí huyết'],
-      ),
-    ],
-  ),
+/// Chỉ hiện nhóm đang có phác đồ.
+final _visibleCategories = [
+  for (final category in _dienChanCategories)
+    if (category.count > 0) category,
 ];
 
 class _DiseaseProtocolCard extends StatelessWidget {
   const _DiseaseProtocolCard({required this.disease, required this.colorIndex});
 
-  final _DiseaseProtocol disease;
+  final SelfCareProtocol disease;
   final int colorIndex;
 
   static const _palettes = [
@@ -7308,7 +6842,7 @@ class _DiseaseProtocolCard extends StatelessWidget {
     return ValueListenableBuilder<AppLanguage>(
       valueListenable: appLanguage,
       builder: (context, language, _) {
-        final visible = disease.points.take(8).join(' • ');
+        final visible = disease.codes.take(8).join(' • ');
         final remaining = disease.points.length - 8;
         final extra = remaining > 0
             ? tr(
@@ -7406,7 +6940,7 @@ class _DiseaseProtocolCard extends StatelessWidget {
 class _DiseaseDetailPage extends StatefulWidget {
   const _DiseaseDetailPage({required this.disease});
 
-  final _DiseaseProtocol disease;
+  final SelfCareProtocol disease;
 
   @override
   State<_DiseaseDetailPage> createState() => _DiseaseDetailPageState();
@@ -7415,28 +6949,25 @@ class _DiseaseDetailPage extends StatefulWidget {
 class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
   String? _selectedCode;
 
-  _DiseasePointDetail _detailFor(String code) {
-    for (final d in widget.disease.details) {
-      if (d.code == code) return d;
-    }
-    return _DiseasePointDetail(
-      code: code,
-      contraindication:
-          'Kiểm tra chống chỉ định của huyệt $code trước khi sử dụng',
-      effects: ['Day ấn nhẹ 30–60 giây mỗi điểm', 'Theo dõi cảm giác vùng mặt'],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final disease = widget.disease;
-    final mapPoints = _acupointsForCodes(disease.points);
+    final mapPoints = _acupointsForCodes(disease.codes);
     final activeCode = _selectedCode;
-    final detail = activeCode == null ? null : _detailFor(activeCode);
+    final activePoint = activeCode == null
+        ? null
+        : disease.points.firstWhere((point) => point.code == activeCode);
 
-    return ValueListenableBuilder<AppLanguage>(
-      valueListenable: appLanguage,
-      builder: (context, language, _) => Scaffold(
+    return ListenableBuilder(
+      listenable: Listenable.merge([appLanguage, healthProfile]),
+      builder: (context, _) {
+      final conditions = healthProfile.value;
+      final flagged = [
+        if (conditions != null)
+          for (final code in disease.codes)
+            if (acupointWarnings(code, conditions).isNotEmpty) code,
+      ];
+      return Scaffold(
       backgroundColor: const Color(0xFFF6FAF4),
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -7450,18 +6981,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tr(
-                      'Đã bắt đầu phiên day huyệt “${disease.title}” (~${disease.minutes} phút)',
-                      'Started “${disease.title}” session (~${disease.minutes} min)',
-                    ),
-                  ),
-                ),
-              );
-            },
+            onPressed: () => _startGuidedSession(context, disease),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF1D5C45),
               minimumSize: const Size.fromHeight(50),
@@ -7506,7 +7026,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                   selected: _selectedCode == null,
                   onTap: () => setState(() => _selectedCode = null),
                 ),
-                ...disease.points.map(
+                ...disease.codes.map(
                   (code) => Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: Tooltip(
@@ -7514,7 +7034,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                       child: _PointChip(
                         label: code,
                         selected: _selectedCode == code,
-                        warn: disease.details.any((d) => d.code == code),
+                        warn: flagged.contains(code),
                         onTap: () => setState(() => _selectedCode = code),
                       ),
                     ),
@@ -7566,7 +7086,30 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
               ],
             ),
           ),
-          if (detail == null) ...[
+          const SizedBox(height: 10),
+          if (conditions == null)
+            _HealthPromptTile(
+              text: tr(
+                'Chưa khai tình trạng sức khỏe. Khai để app nhắc huyệt bạn cần tránh.',
+                'Health conditions not set. Add them so the app can warn you about points to avoid.',
+              ),
+            )
+          else if (flagged.isNotEmpty)
+            _HealthPromptTile(
+              text: tr(
+                'Có ${flagged.length} huyệt bạn cần lưu ý: ${flagged.join(', ')}. App sẽ nhắc khi tới huyệt đó.',
+                'Points to be careful with: ${flagged.join(', ')}. The app will warn you when you reach them.',
+              ),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            tr(
+              'Làm từ ${disease.topDown ? 'trán xuống cằm' : 'cằm lên trán'}, mỗi huyệt khoảng $secondsPerPoint giây. ${disease.howTo}',
+              'Work from ${disease.topDown ? 'forehead to chin' : 'chin to forehead'}, about $secondsPerPoint seconds per point. ${disease.howTo}',
+            ),
+            style: const TextStyle(fontSize: 15.5, height: 1.4),
+          ),
+          if (activePoint == null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
@@ -7600,7 +7143,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  ...disease.points.map(
+                  ...disease.codes.map(
                     (code) => Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Material(
@@ -7685,7 +7228,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                   Row(
                     children: [
                       Text(
-                        detail.code,
+                        activePoint.code,
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 28,
@@ -7694,7 +7237,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          acupointLocationLabel(detail.code),
+                          acupointLocationLabel(activePoint.code),
                           style: const TextStyle(
                             color: Color(0xFF728076),
                             fontSize: 13,
@@ -7709,7 +7252,7 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                             MaterialPageRoute(
                               builder: (_) => _LegacyModulePage(
                                 module: dienChanModules.first,
-                                initialCode: detail.code,
+                                initialCode: activePoint.code,
                               ),
                             ),
                           );
@@ -7739,8 +7282,8 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(acupointLocationLabel(detail.code)),
-                        if (acupointViewHint(detail.code) case final hint?) ...[
+                        Text(acupointLocationLabel(activePoint.code)),
+                        if (acupointViewHint(activePoint.code) case final hint?) ...[
                           const SizedBox(height: 4),
                           Text(
                             hint,
@@ -7753,54 +7296,50 @@ class _DiseaseDetailPageState extends State<_DiseaseDetailPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF4E8),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFF0B46A)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr('Chống chỉ định', 'Contraindications'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFC8781A),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(detail.contraindication),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
-                    tr('Tác dụng', 'Effects'),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    _pointSideLabel(activePoint),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 6),
-                  ...detail.effects.map(
-                    (e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          const Text('•  '),
-                          Expanded(child: Text(e)),
-                        ],
-                      ),
+                  const SizedBox(height: 12),
+                  if (acupointCautions(activePoint.code) case final cautions
+                      when cautions.isNotEmpty)
+                    _WarningBox(
+                      title: tr('Chống chỉ định và lưu ý', 'Cautions'),
+                      warnings: cautions,
                     ),
-                  ),
                 ],
               ),
             ),
           ],
         ],
       ),
-    ),
+    );
+      },
+    );
+  }
+}
+
+class _HealthPromptTile extends StatelessWidget {
+  const _HealthPromptTile({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF0D2),
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: const Icon(
+          Icons.health_and_safety_outlined,
+          color: Color(0xFFC8781A),
+        ),
+        title: Text(text, style: const TextStyle(fontSize: 15.5, height: 1.35)),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => _openHealthProfile(context),
+      ),
     );
   }
 }

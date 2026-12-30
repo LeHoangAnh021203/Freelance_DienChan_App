@@ -373,6 +373,10 @@ class _AuthPageState extends State<_AuthPage> {
 
   Future<void> _run(Future<AuthResult> Function() action) async {
     FocusScope.of(context).unfocus();
+    if (_registering) {
+      final proceed = await _promptHealthProfile(context, registering: true);
+      if (!mounted || !proceed) return;
+    }
     setState(() => _busy = true);
     try {
       final result = await action();

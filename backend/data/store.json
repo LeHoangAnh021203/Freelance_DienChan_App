@@ -15,7 +15,7 @@
           "hạ áp",
           "giảm căng thẳng"
         ],
-        "vi_tri_mo_ta": "Giữa trán, trên đường dọc giữa mặt.",
+        "vi_tri_mo_ta": "Giữa hai đầu chân mày.",
         "cach_tac_dong": "Day tròn nhẹ 60 giây, thở chậm.",
         "x": 0.5,
         "y": 0.3
@@ -34,7 +34,7 @@
           "giảm stress",
           "an thần"
         ],
-        "vi_tri_mo_ta": "Vùng giữa trán, thấp hơn huyệt 26.",
+        "vi_tri_mo_ta": "Hai bên giữa trán, thẳng trên bờ ngoài tròng đen.",
         "cach_tac_dong": "Dùng đầu ngón tay day tròn vừa phải.",
         "x": 0.5,
         "y": 0.38
@@ -52,7 +52,7 @@
           "hạ áp",
           "giảm đau đầu"
         ],
-        "vi_tri_mo_ta": "Hai bên thái dương.",
+        "vi_tri_mo_ta": "Trên đầu chân mày khoảng 5 mm, cả hai bên.",
         "cach_tac_dong": "Day theo vòng tròn, lực nhẹ.",
         "x": 0.26,
         "y": 0.38
@@ -71,7 +71,7 @@
           "viêm họng",
           "hô hấp"
         ],
-        "vi_tri_mo_ta": "Vùng nhân trung.",
+        "vi_tri_mo_ta": "Đầu trên cánh mũi, cuối nếp mũi má, cả hai bên. Chỉ ấn nhẹ.",
         "cach_tac_dong": "Ấn nhẹ từng nhịp 30-60 giây.",
         "x": 0.5,
         "y": 0.58
@@ -90,7 +90,7 @@
           "thông mũi",
           "trị ho"
         ],
-        "vi_tri_mo_ta": "Vùng cằm giữa.",
+        "vi_tri_mo_ta": "Đỉnh nhân trung, chỗ giáp mũi.",
         "cach_tac_dong": "Day đều, tránh làm đau da.",
         "x": 0.5,
         "y": 0.73
@@ -109,9 +109,9 @@
           "đầy bụng",
           "ăn ngon"
         ],
-        "vi_tri_mo_ta": "Vùng má phải theo đồ hình.",
+        "vi_tri_mo_ta": "Thẳng dưới con ngươi phải của người bệnh, ngang chân cánh mũi.",
         "cach_tac_dong": "Lăn hoặc day 1 phút.",
-        "x": 0.72,
+        "x": 0.28,
         "y": 0.57
       }
     ],
@@ -200,13 +200,13 @@
           {
             "thu_tu": 1,
             "huyet_id": "huyet_124",
-            "huong_dan": "Day tròn giữa trán, ấn nhẹ vừa phải.",
+            "huong_dan": "Day tròn hai bên giữa trán, ấn vừa phải.",
             "thoi_luong_giay": 60
           },
           {
             "thu_tu": 2,
             "huyet_id": "huyet_34",
-            "huong_dan": "Day hai bên thái dương theo chiều kim đồng hồ.",
+            "huong_dan": "Day nhẹ hai bên, trên đầu chân mày.",
             "thoi_luong_giay": 60
           },
           {
@@ -230,13 +230,13 @@
           {
             "thu_tu": 1,
             "huyet_id": "huyet_34",
-            "huong_dan": "Day thái dương 1 phút mỗi bên.",
+            "huong_dan": "Day nhẹ trên đầu chân mày, 1 phút mỗi bên.",
             "thoi_luong_giay": 60
           },
           {
             "thu_tu": 2,
             "huyet_id": "huyet_26",
-            "huong_dan": "Day vùng trán nhẹ, dừng nếu chóng mặt.",
+            "huong_dan": "Day nhẹ giữa hai đầu chân mày, dừng nếu chóng mặt.",
             "thoi_luong_giay": 60
           }
         ]
@@ -254,7 +254,7 @@
           {
             "thu_tu": 1,
             "huyet_id": "huyet_34",
-            "huong_dan": "Ngồi nghỉ, day nhẹ thái dương. Không thay thuốc.",
+            "huong_dan": "Ngồi nghỉ, day nhẹ trên đầu chân mày. Không thay thuốc.",
             "thoi_luong_giay": 45
           }
         ]
@@ -328,7 +328,7 @@
       {
         "do_hinh_id": "dohinh_mat_truoc",
         "huyet_id": "huyet_50",
-        "x": 0.72,
+        "x": 0.28,
         "y": 0.57,
         "ban_kinh_cham": 0.075
       }

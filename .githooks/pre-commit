@@ -1,0 +1,12 @@
+#!/bin/sh
+# Chỉ áp dụng trên máy đã chạy scripts/setup-dev.sh (có dienchan.branch).
+branch="$(git config --get dienchan.branch)" || exit 0
+[ -n "$branch" ] || exit 0
+
+current="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$current" != "$branch" ]; then
+  echo "CHẶN COMMIT: bạn đang ở nhánh '$current', nhưng nhánh làm việc của bạn là '$branch'." >&2
+  echo "Hãy chạy: git checkout $branch" >&2
+  exit 1
+fi
+exit 0

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,9 +27,20 @@ void main() {
       expect(bqcFrontPositions('46'), isEmpty);
       expect(bqcFrontPositions('55'), isEmpty);
       expect(bqcSideSourceDots['62'], isNotNull);
-      expect(bqcDigitizedSide.length, 108);
-      expect(bqcDigitizedSide.containsKey('14'), isTrue);
-      expect(bqcDigitizedSide.containsKey('200'), isTrue);
+      // H.2 has its own registered coordinates, independent of the 3D mesh.
+      final rows = File(
+        '../docs/references/bqc-side-digitized.csv',
+      ).readAsLinesSync().skip(1);
+      final measured = <String, Offset>{};
+      for (final row in rows) {
+        final parts = row.split(',');
+        measured[parts.first] = Offset(
+          double.parse(parts[1]),
+          double.parse(parts[2]),
+        );
+      }
+      expect(measured, hasLength(99));
+      expect(bqcDigitizedSide, measured);
       expect(bqcSidePositions('0').single.dx, greaterThan(0.45));
       expect(bqcSidePositions('1').single.dx, lessThan(0.25));
       for (final entry in bqcDigitizedSide.entries) {

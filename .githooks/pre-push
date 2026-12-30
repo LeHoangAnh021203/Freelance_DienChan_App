@@ -1,0 +1,13 @@
+#!/bin/sh
+# Chỉ áp dụng trên máy đã chạy scripts/setup-dev.sh (có dienchan.branch).
+branch="$(git config --get dienchan.branch)" || exit 0
+[ -n "$branch" ] || exit 0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" != "refs/heads/$branch" ]; then
+    echo "CHẶN PUSH: bạn chỉ được push lên nhánh '$branch' (đang thử: $remote_ref)." >&2
+    echo "Hãy chạy: git checkout $branch  rồi  git push" >&2
+    exit 1
+  fi
+done
+exit 0
